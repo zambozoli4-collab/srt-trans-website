@@ -9203,7 +9203,7 @@ onValue(ref(db, 'flottaValos'), (snapshot) => {
             // frissül (élő Firebase-figyelés), és a valós táv jelenik meg.
             const distance = e.km != null && Number.isFinite(Number(e.km)) && Number(e.km) > 0
               ? Math.round(Number(e.km)) + ' km' : 'táv számolása…';
-            const tonna = e.tonna != null && e.tonna !== '' ? `${escFuvar(e.tonna)} t` : null;
+            const tonna = e.tonna != null && e.tonna !== '' && Number(e.tonna) > 0 ? `${escFuvar(e.tonna)} t` : null;
             const route = e.honnan && e.hova
               ? `${escFuvar(e.honnan)} → ${escFuvar(e.hova)}` : '-';
             const game = e.jatek || 'ETS2';
@@ -9264,7 +9264,7 @@ onValue(ref(db, 'flottaValos'), (snapshot) => {
             const cargo = e.aru || '-';
             const distance = e.km != null && Number.isFinite(Number(e.km))
               ? Math.round(Number(e.km)) + ' km' : '-';
-            const tonna = e.tonna != null && e.tonna !== '' ? `${escFuvar(e.tonna)} t` : null;
+            const tonna = e.tonna != null && e.tonna !== '' && Number(e.tonna) > 0 ? `${escFuvar(e.tonna)} t` : null;
             const route = e.honnan && e.hova
               ? `${escFuvar(e.honnan)} → ${escFuvar(e.hova)}` : '-';
             const game = e.jatek || 'ETS2';
