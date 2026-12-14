@@ -3109,6 +3109,19 @@ body { font-size: 15px; }
 #page-fuvarok .srt-rakomany-table-icon{width:64px !important;height:60px !important;display:inline-flex !important;align-items:center !important;justify-content:center !important;flex:0 0 64px !important;}
 #page-fuvarok .srt-rakomany-table-icon .srt-rakomany-kep{width:56px !important;height:56px !important;object-fit:contain !important;display:block !important;}
 </style>
+<script>
+// Többmegállós (MultiDrop) fuvar kiírása: A → B → C, az utolsó elem a következő lerakó.
+window.srtMultiUtvonal = function (e, esc) {
+  if (!e || !e.honnan || !e.hova) return '-';
+  if (Array.isArray(e.megallok) && e.megallok.length > 2) {
+    var m = e.megallok.map(function (v) { return esc(v); });
+    var utolso = m.pop();
+    return '🔁 ' + m.join(' → ') + ' → <strong>' + utolso + '</strong> <span style="opacity:.7">(' +
+      esc(String(e.szakasz || (e.megallok.length - 1))) + '. szakasz · következő lerakó)</span>';
+  }
+  return esc(e.honnan) + ' → ' + esc(e.hova);
+};
+</script>
 </head>
 <body>
 
@@ -9181,8 +9194,6 @@ onValue(ref(db, 'flottaValos'), (snapshot) => {
         // ott van a Firebase "aktivFuvarok" alatt — vagyis amíg a sofőr nem
         // mondja vissza vagy nem adja le (ekkor a backend törli a bejegyzést).
         const lista = Object.values(aktivFuvarokAdat)
-          // Csak valóban felvett fuvar: legalább 1 km távolság (0 km-nél nem jelenik meg semmi)
-          .filter(e => e && Number(e.km) >= 1)
           .filter(e => String(e.jatek || 'ETS2').toLowerCase() === String(aktualisJatek).toLowerCase())
           .sort((a, b) => (b.idopont || '').localeCompare(a.idopont || ''));
 
@@ -9203,9 +9214,8 @@ onValue(ref(db, 'flottaValos'), (snapshot) => {
             // frissül (élő Firebase-figyelés), és a valós táv jelenik meg.
             const distance = e.km != null && Number.isFinite(Number(e.km)) && Number(e.km) > 0
               ? Math.round(Number(e.km)) + ' km' : 'táv számolása…';
-            const tonna = e.tonna != null && e.tonna !== '' && Number(e.tonna) > 0 ? `${escFuvar(e.tonna)} t` : null;
-            const route = e.honnan && e.hova
-              ? `${escFuvar(e.honnan)} → ${escFuvar(e.hova)}` : '-';
+            const tonna = e.tonna != null && e.tonna !== '' ? `${escFuvar(e.tonna)} t` : null;
+            const route = window.srtMultiUtvonal(e, escFuvar);
             const game = e.jatek || 'ETS2';
             const pickup = startedAt ? csakOraPerc(startedAt) : '-';
 
@@ -9264,9 +9274,8 @@ onValue(ref(db, 'flottaValos'), (snapshot) => {
             const cargo = e.aru || '-';
             const distance = e.km != null && Number.isFinite(Number(e.km))
               ? Math.round(Number(e.km)) + ' km' : '-';
-            const tonna = e.tonna != null && e.tonna !== '' && Number(e.tonna) > 0 ? `${escFuvar(e.tonna)} t` : null;
-            const route = e.honnan && e.hova
-              ? `${escFuvar(e.honnan)} → ${escFuvar(e.hova)}` : '-';
+            const tonna = e.tonna != null && e.tonna !== '' ? `${escFuvar(e.tonna)} t` : null;
+            const route = window.srtMultiUtvonal(e, escFuvar);
             const game = e.jatek || 'ETS2';
             const sinceDelivery = fuvarIdoPerc(deliveredAt);
             const pickup = startedAt ? csakOraPerc(startedAt) : '-';
@@ -9319,7 +9328,7 @@ onValue(ref(db, 'flottaValos'), (snapshot) => {
       // (visszamondás vagy leadás esetén).
       const forras = (window.aktivFuvarokAdat && typeof window.aktivFuvarokAdat === 'object') ? window.aktivFuvarokAdat : {};
       const lista = Object.values(forras)
-        .filter(e => e && e.idopont && Number(e.km) >= 1)
+        .filter(e => e && e.idopont)
         .sort((a, b) => (b.idopont || '').localeCompare(a.idopont || ''));
 
       if (countEl) countEl.textContent = `${lista.length.toLocaleString('hu-HU')} fuvar van jelenleg folyamatban`;
@@ -9348,13 +9357,13 @@ onValue(ref(db, 'flottaValos'), (snapshot) => {
               const distance = e.km != null && Number.isFinite(Number(e.km)) && Number(e.km) > 0
                 ? Math.round(Number(e.km)).toLocaleString('hu-HU') + ' km' : 'táv számolása…';
               const tonna = e.tonna != null && e.tonna !== '' ? `${escFuvar(e.tonna)} t` : '-';
-              const route = e.honnan && e.hova ? `${escFuvar(e.honnan)} → ${escFuvar(e.hova)}` : '-';
+              const route = window.srtMultiUtvonal(e, escFuvar);
               const game = e.jatek || 'ETS2';
               return `
                 <tr style="border-bottom:1px solid rgba(255,255,255,0.06);">
                   <td style="padding:7px 10px;color:#fff;font-weight:600;white-space:nowrap;">${escFuvar(e.truckyNev || 'Sofőr')}</td>
-                  <td style="padding:7px 10px;color:var(--text);">${escFuvar(e.honnan || '?')}</td>
-                  <td style="padding:7px 10px;color:var(--text);">${escFuvar(e.hova || '?')}</td>
+                  <td style="padding:7px 10px;color:var(--text);">${escFuvar(e.honnan || '?')}${(Array.isArray(e.megallok) && e.megallok.length > 2) ? `<div style="font-size:11px;color:var(--muted);">🔁 ${escFuvar(String(e.szakasz || (e.megallok.length - 1)))}. szakasz · ${e.megallok.map(escFuvar).join(' → ')}</div>` : ''}</td>
+                  <td style="padding:7px 10px;color:var(--text);">${escFuvar(e.hova || '?')}${(Array.isArray(e.megallok) && e.megallok.length > 2) ? '<div style="font-size:11px;color:var(--muted);">következő lerakó</div>' : ''}</td>
                   <td style="padding:7px 10px;color:var(--muted);white-space:nowrap;">${distance}</td>
                   <td style="padding:7px 10px;color:var(--muted);white-space:nowrap;">${tonna}</td>
                   <td style="padding:7px 10px;color:var(--muted);">${escFuvar(game)}</td>
@@ -10142,7 +10151,6 @@ onValue(ref(db, 'flottaValos'), (snapshot) => {
               📧 <span id="jelentkezo-email-txt-${r.uid}">${(r.email||'').replace(/</g,'&lt;')}</span><br>
               💬 Discord: <span id="jelentkezo-discord-txt-${r.uid}">${(r.discordNev||'').replace(/</g,'&lt;')}</span><br>
               🚛 Trucky: <span id="jelentkezo-trucky-txt-${r.uid}">${(r.truckyNev||'').replace(/</g,'&lt;')}</span><br>
-              🟠 SRT-Trans: <span id="jelentkezo-srt-txt-${r.uid}">${(r.srtNev||'').replace(/</g,'&lt;')}</span><br>
               🎂 ${r.eletkor||'?'} év · 🎮 ${r.otaJatszol||'?'}<br>
               ${r.marIsmertSofor ? '📨 Forrás: Trucky felkérésből érkezett (előzőleg már ismert volt a cégnél)' : '🔍 Forrás: magától rátalált a weboldalra'}<br>
               📅 ${formazDatum(r.letrehozva)}
@@ -10154,9 +10162,6 @@ onValue(ref(db, 'flottaValos'), (snapshot) => {
               <input id="jelentkezo-edit-discord-${r.uid}" value="${escAttr(r.discordNev)}" style="padding:9px 11px;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;">
               <label style="font-size:12.5px;color:var(--text);margin-top:4px;">Trucky felhasználónév</label>
               <input id="jelentkezo-edit-trucky-${r.uid}" value="${escAttr(r.truckyNev)}" style="padding:9px 11px;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;">
-              <label style="font-size:12.5px;color:var(--text);margin-top:4px;">SRT-Trans név (a launcherben megadott sofőrnév)</label>
-              <input id="jelentkezo-edit-srt-${r.uid}" data-eredeti="${escAttr(r.srtNev)}" value="${escAttr(r.srtNev)}" placeholder="pl. SRT-Trans Ádám" style="padding:9px 11px;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;">
-              <div style="font-size:11px;color:var(--muted);">Ha az SRT-Trans név eltér a Trucky névtől, a rendszer egy sofőrként kezeli őket: az SRT-fuvarok a Trucky név alatt jelennek meg. Ha fut az SRT-Trans, a Trucky fuvarát nem rögzíti még egyszer.</div>
               <div style="display:flex;gap:8px;margin-top:6px;">
                 <button onclick="mentiJelentkezoNeveket('${r.uid}')" style="flex:1;padding:8px;background:rgba(34,197,94,0.15);color:#4ade80;border:1px solid rgba(34,197,94,0.3);border-radius:8px;cursor:pointer;font-weight:700;font-size:12px;">💾 Mentés</button>
                 <button onclick="megsemJelentkezoSzerkesztes('${r.uid}')" style="flex:1;padding:8px;background:rgba(148,163,184,0.15);color:#cbd5e1;border:1px solid rgba(148,163,184,0.3);border-radius:8px;cursor:pointer;font-weight:700;font-size:12px;">Mégse</button>
@@ -10195,9 +10200,6 @@ onValue(ref(db, 'flottaValos'), (snapshot) => {
       const statuszEl = document.getElementById(`jelentkezo-edit-statusz-${uid}`);
       const ujDiscordNev = (discordInput?.value || '').trim();
       const ujTruckyNev = (truckyInput?.value || '').trim();
-      const srtInput = document.getElementById(`jelentkezo-edit-srt-${uid}`);
-      const ujSrtNev = (srtInput?.value || '').trim();
-      const eredetiSrtNev = (srtInput?.dataset.eredeti || '').trim();
       if (!ujDiscordNev) {
         if (statuszEl) { statuszEl.textContent = '❌ A Discord név nem lehet üres.'; statuszEl.style.color = '#f87171'; }
         return;
@@ -10227,25 +10229,9 @@ onValue(ref(db, 'flottaValos'), (snapshot) => {
         const res = await fetch(`${DB_URL}/regisztraciok/${uid}.json${await regAuthQS()}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ discordNev: ujDiscordNev, truckyNev: ujTruckyNev, srtNev: ujSrtNev })
+          body: JSON.stringify({ discordNev: ujDiscordNev, truckyNev: ujTruckyNev })
         });
         if (!res.ok) throw new Error('Mentés sikertelen');
-        // Ha az SRT név megváltozott és eltér a Trucky névtől: a korábban SRT néven
-        // rögzített fuvarok/statisztika átkerülhet a Trucky név alá (egy sofőr lesz).
-        if (ujSrtNev && ujTruckyNev && ujSrtNev !== eredetiSrtNev && ujSrtNev.toLowerCase() !== ujTruckyNev.toLowerCase()) {
-          if (confirm(`Az "${ujSrtNev}" néven eddig rögzített fuvarok és statisztika átkerüljön a Trucky név ("${ujTruckyNev}") alá?\n\n(Ha nincs ilyen korábbi adat, nem történik semmi.)`)) {
-            try {
-              await fetch('https://bot.srt-trans.hu/nev-csere', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-Upload-Secret': 'srt-trans-upload-2024' },
-                body: JSON.stringify({ regiNev: ujSrtNev, ujNev: ujTruckyNev })
-              });
-            } catch (e) { console.warn('SRT név összevonás hiba:', e.message); }
-          }
-        }
-        if (srtInput) srtInput.dataset.eredeti = ujSrtNev;
-        const srtTxt = document.getElementById(`jelentkezo-srt-txt-${uid}`);
-        if (srtTxt) srtTxt.textContent = ujSrtNev;
         const discordTxt = document.getElementById(`jelentkezo-discord-txt-${uid}`);
         const truckyTxt = document.getElementById(`jelentkezo-trucky-txt-${uid}`);
         if (discordTxt) discordTxt.textContent = ujDiscordNev;
@@ -10923,7 +10909,6 @@ onValue(ref(db, 'flottaValos'), (snapshot) => {
     // változatot olvassuk, amit az a modul frissít minden Firebase változáskor.
     const activeSource = (window.aktivFuvarokAdat && typeof window.aktivFuvarokAdat === 'object') ? window.aktivFuvarokAdat : {};
     const activeJobs = Object.values(activeSource).filter(e => {
-      if (!e || !(Number(e.km) >= 1)) return false; // 0 km-es / üres fuvar nem számít futónak
       const game = String(e && (e.jatek || e.gameType) || 'ETS2').toLowerCase();
       return game !== 'ats';
     }).length;
