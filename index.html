@@ -6068,11 +6068,11 @@ videokGrid.innerHTML = osszesVideo.map((v, i) => `
           if (!st) return '';
           var stLabel = '', stColor = 'rgba(255,255,255,0.4)';
           switch(st) {
-            case 'tmp':    stLabel = '🌐 TMP';    stColor = '#f59e0b'; break;
-            case 'hullmp': stLabel = '🌐 HullMP'; stColor = '#a78bfa'; break;
-            case 'convoy': stLabel = '👥 Convoy'; stColor = '#34d399'; break;
-            case 'sp':     stLabel = '🎮 SP';     stColor = 'rgba(255,255,255,0.4)'; break;
-            default:       stLabel = st;
+            case 'tmp':    stLabel = '🌐 TruckersMP'; stColor = '#f59e0b'; break;
+            case 'hullmp': stLabel = '🌐 HullMP';     stColor = '#a78bfa'; break;
+            case 'convoy': stLabel = '👥 Convoy';      stColor = '#34d399'; break;
+            case 'sp':     stLabel = '🎮 Singleplayer'; stColor = 'rgba(255,255,255,0.4)'; break;
+            default:       stLabel = '🎮 ' + st;
           }
           return '<div style="font-size:10px;color:' + stColor + ';white-space:nowrap;margin-top:1px">' + stLabel + '</div>';
         })() + '</div>';
