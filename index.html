@@ -3113,11 +3113,12 @@ body { font-size: 15px; }
 // Többmegállós (MultiDrop) fuvar kiírása: A → B → C, az utolsó elem a következő lerakó.
 window.srtMultiUtvonal = function (e, esc) {
   if (!e || !e.honnan || !e.hova) return '-';
-  if (Array.isArray(e.megallok) && e.megallok.length > 2) {
-    var m = e.megallok.map(function (v) { return esc(v); });
+  if (e.multiStops >= 2 || (Array.isArray(e.megallok) && e.megallok.length > 2)) {
+    var meg = Array.isArray(e.megallok) && e.megallok.length ? e.megallok : [e.honnan, e.hova];
+    var m = meg.map(function (v) { return esc(v); });
     var utolso = m.pop();
     return '🔁 ' + m.join(' → ') + ' → <strong>' + utolso + '</strong> <span style="opacity:.7">(' +
-      esc(String(e.szakasz || (e.megallok.length - 1))) + '. szakasz · következő lerakó)</span>';
+      esc(String(e.szakasz || (meg.length - 1))) + (e.multiStops >= 2 ? '/' + esc(String(e.multiStops)) : '') + '. szakasz · következő lerakó)</span>';
   }
   return esc(e.honnan) + ' → ' + esc(e.hova);
 };
@@ -9362,8 +9363,8 @@ onValue(ref(db, 'flottaValos'), (snapshot) => {
               return `
                 <tr style="border-bottom:1px solid rgba(255,255,255,0.06);">
                   <td style="padding:7px 10px;color:#fff;font-weight:600;white-space:nowrap;">${escFuvar(e.truckyNev || 'Sofőr')}</td>
-                  <td style="padding:7px 10px;color:var(--text);">${escFuvar(e.honnan || '?')}${(Array.isArray(e.megallok) && e.megallok.length > 2) ? `<div style="font-size:11px;color:var(--muted);">🔁 ${escFuvar(String(e.szakasz || (e.megallok.length - 1)))}. szakasz · ${e.megallok.map(escFuvar).join(' → ')}</div>` : ''}</td>
-                  <td style="padding:7px 10px;color:var(--text);">${escFuvar(e.hova || '?')}${(Array.isArray(e.megallok) && e.megallok.length > 2) ? '<div style="font-size:11px;color:var(--muted);">következő lerakó</div>' : ''}</td>
+                  <td style="padding:7px 10px;color:var(--text);">${escFuvar(e.honnan || '?')}${(e.multiStops >= 2 || (Array.isArray(e.megallok) && e.megallok.length > 2)) ? `<div style="font-size:11px;color:var(--muted);">🔁 ${escFuvar(String(e.szakasz || 1))}${e.multiStops >= 2 ? '/' + escFuvar(String(e.multiStops)) : ''}. szakasz${Array.isArray(e.megallok) && e.megallok.length > 2 ? ' · ' + e.megallok.map(escFuvar).join(' → ') : ''}</div>` : ''}</td>
+                  <td style="padding:7px 10px;color:var(--text);">${escFuvar(e.hova || '?')}${(e.multiStops >= 2 || (Array.isArray(e.megallok) && e.megallok.length > 2)) ? '<div style="font-size:11px;color:var(--muted);">következő lerakó</div>' : ''}</td>
                   <td style="padding:7px 10px;color:var(--muted);white-space:nowrap;">${distance}</td>
                   <td style="padding:7px 10px;color:var(--muted);white-space:nowrap;">${tonna}</td>
                   <td style="padding:7px 10px;color:var(--muted);">${escFuvar(game)}</td>
