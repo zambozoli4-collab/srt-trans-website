@@ -10167,6 +10167,7 @@ onValue(ref(db, 'flottaValos'), (snapshot) => {
               📧 <span id="jelentkezo-email-txt-${r.uid}">${(r.email||'').replace(/</g,'&lt;')}</span><br>
               💬 Discord: <span id="jelentkezo-discord-txt-${r.uid}">${(r.discordNev||'').replace(/</g,'&lt;')}</span><br>
               🚛 Trucky: <span id="jelentkezo-trucky-txt-${r.uid}">${(r.truckyNev||'').replace(/</g,'&lt;')}</span><br>
+              🖥️ SRT-Trans: <span id="jelentkezo-srt-txt-${r.uid}">${(r.srtNev||'').replace(/</g,'&lt;')}</span><br>
               🎂 ${r.eletkor||'?'} év · 🎮 ${r.otaJatszol||'?'}<br>
               ${r.marIsmertSofor ? '📨 Forrás: Trucky felkérésből érkezett (előzőleg már ismert volt a cégnél)' : '🔍 Forrás: magától rátalált a weboldalra'}<br>
               📅 ${formazDatum(r.letrehozva)}
@@ -10178,6 +10179,8 @@ onValue(ref(db, 'flottaValos'), (snapshot) => {
               <input id="jelentkezo-edit-discord-${r.uid}" value="${escAttr(r.discordNev)}" style="padding:9px 11px;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;">
               <label style="font-size:12.5px;color:var(--text);margin-top:4px;">Trucky felhasználónév</label>
               <input id="jelentkezo-edit-trucky-${r.uid}" value="${escAttr(r.truckyNev)}" style="padding:9px 11px;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;">
+              <label style="font-size:12.5px;color:var(--text);margin-top:4px;">SRT-Trans felhasználónév (játékon belüli / launcher név)</label>
+              <input id="jelentkezo-edit-srt-${r.uid}" value="${escAttr(r.srtNev)}" placeholder="Ha üres, a Trucky név lesz" style="padding:9px 11px;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;">
               <div style="display:flex;gap:8px;margin-top:6px;">
                 <button onclick="mentiJelentkezoNeveket('${r.uid}')" style="flex:1;padding:8px;background:rgba(34,197,94,0.15);color:#4ade80;border:1px solid rgba(34,197,94,0.3);border-radius:8px;cursor:pointer;font-weight:700;font-size:12px;">💾 Mentés</button>
                 <button onclick="megsemJelentkezoSzerkesztes('${r.uid}')" style="flex:1;padding:8px;background:rgba(148,163,184,0.15);color:#cbd5e1;border:1px solid rgba(148,163,184,0.3);border-radius:8px;cursor:pointer;font-weight:700;font-size:12px;">Mégse</button>
@@ -10216,6 +10219,8 @@ onValue(ref(db, 'flottaValos'), (snapshot) => {
       const statuszEl = document.getElementById(`jelentkezo-edit-statusz-${uid}`);
       const ujDiscordNev = (discordInput?.value || '').trim();
       const ujTruckyNev = (truckyInput?.value || '').trim();
+      const srtInput = document.getElementById(`jelentkezo-edit-srt-${uid}`);
+      const ujSrtNev = ((srtInput?.value || '').trim()) || ujTruckyNev;
       if (!ujDiscordNev) {
         if (statuszEl) { statuszEl.textContent = '❌ A Discord név nem lehet üres.'; statuszEl.style.color = '#f87171'; }
         return;
@@ -10245,13 +10250,16 @@ onValue(ref(db, 'flottaValos'), (snapshot) => {
         const res = await fetch(`${DB_URL}/regisztraciok/${uid}.json${await regAuthQS()}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ discordNev: ujDiscordNev, truckyNev: ujTruckyNev })
+          body: JSON.stringify({ discordNev: ujDiscordNev, truckyNev: ujTruckyNev, srtNev: ujSrtNev })
         });
         if (!res.ok) throw new Error('Mentés sikertelen');
         const discordTxt = document.getElementById(`jelentkezo-discord-txt-${uid}`);
         const truckyTxt = document.getElementById(`jelentkezo-trucky-txt-${uid}`);
         if (discordTxt) discordTxt.textContent = ujDiscordNev;
         if (truckyTxt) truckyTxt.textContent = ujTruckyNev;
+        const srtTxt = document.getElementById(`jelentkezo-srt-txt-${uid}`);
+        if (srtTxt) srtTxt.textContent = ujSrtNev;
+        if (srtInput) srtInput.value = ujSrtNev;
         if (statuszEl) { statuszEl.textContent = '✅ Mentve!'; statuszEl.style.color = '#4ade80'; }
         setTimeout(() => window.megsemJelentkezoSzerkesztes(uid), 900);
       } catch (e) {
