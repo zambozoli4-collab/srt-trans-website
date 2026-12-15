@@ -3490,8 +3490,30 @@ window.srtMultiUtvonal = function (e, esc) {
             position: absolute; top: 14px; right: 14px; z-index: 1000;
             background: rgba(7,13,24,0.88); backdrop-filter: blur(10px);
             border: 1px solid var(--border); border-radius: 12px;
-            padding: 12px 16px; min-width: 200px; max-width: 260px;
+            padding: 12px 16px; min-width: 200px; width: max-content;
+            max-width: min(380px, calc(100% - 28px));
+            max-height: calc(100% - 28px); overflow-y: auto; overflow-x: hidden;
+            box-sizing: border-box;
           }
+          #live-map-legend.hidden { display: none; }
+          .live-legend-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+          .live-legend-head h4 { margin: 0 !important; }
+          #live-legend-close-btn {
+            width: 24px; height: 24px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.2);
+            background: rgba(255,255,255,0.08); cursor: pointer; font-size: 12px; line-height: 1;
+            display: flex; align-items: center; justify-content: center; padding: 0; flex-shrink: 0;
+          }
+          #live-legend-close-btn:hover { background: rgba(249,115,22,0.35); }
+          #live-legend-open-btn {
+            position: absolute; top: 14px; right: 14px; z-index: 1000; display: none;
+            padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border);
+            background: rgba(7,13,24,0.88); backdrop-filter: blur(10px);
+            font-size: 12px; font-weight: 700; cursor: pointer;
+          }
+          #live-legend-open-btn.visible { display: block; }
+          #live-legend-open-btn, #live-legend-open-btn * { color: #f97316 !important; }
+          .live-driver-name { flex: 1; min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+          .live-driver-row > span:not(.live-driver-name) { white-space: nowrap; flex-shrink: 0; }
           #live-map-legend h4 { font-size: 12px; font-weight: 700; color: var(--orange); margin: 0 0 8px; letter-spacing: 0.1em; text-transform: uppercase; }
           .live-driver-row { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 12px; color: var(--text); cursor: pointer; }
           .live-driver-row:last-child { border-bottom: none; }
@@ -3567,8 +3589,12 @@ window.srtMultiUtvonal = function (e, esc) {
             <div style="font-size:15px;font-weight:700;color:#fff;margin-bottom:6px;">Nincs aktív sofőr</div>
             <div style="font-size:13px;color:var(--muted);text-align:center;max-width:300px;">Jelenleg egyetlen sofőr sem futtatja az srt-trans.dll plugint, vagy nincs aktív Firebase adat.</div>
           </div>
+          <button id="live-legend-open-btn" onclick="toggleLiveLegend(true)" title="Élő sofőrök megnyitása">👥 Élő sofőrök</button>
           <div id="live-map-legend">
-            <h4>🔴 Élő Sofőrök</h4>
+            <div class="live-legend-head">
+              <h4>🔴 Élő Sofőrök</h4>
+              <button id="live-legend-close-btn" onclick="toggleLiveLegend(false)" title="Panel bezárása">✕</button>
+            </div>
             <div id="live-legend-list"><div style="font-size:12px;color:var(--muted);">Töltés...</div></div>
             <div id="live-map-status">Frissítés: —</div>
           </div>
@@ -14444,6 +14470,19 @@ function initLiveTerkep() {
   refreshLiveDrivers();
 }
 
+function toggleLiveLegend(show) {
+  const legend = document.getElementById('live-map-legend');
+  const openBtn = document.getElementById('live-legend-open-btn');
+  if (!legend || !openBtn) return;
+  legend.classList.toggle('hidden', !show);
+  openBtn.classList.toggle('visible', !show);
+  try { localStorage.setItem('srtLiveLegendOpen', show ? '1' : '0'); } catch (e) {}
+}
+(function () {
+  function restore() { try { if (localStorage.getItem('srtLiveLegendOpen') === '0') toggleLiveLegend(false); } catch (e) {} }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', restore); else restore();
+})();
+
 function toggleLiveMapFullscreen(forceState) {
   const container = document.getElementById('live-map-container');
   if (!container) return;
@@ -14745,7 +14784,7 @@ async function refreshLiveDrivers() {
       legendHtml += `
         <div class="live-driver-row${followedClass}" onclick="focusLiveDriver('${d.key}')">
           <div class="live-driver-dot ${dotClass}" style="background:${dotColor};"></div>
-          <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${nev}</span>
+          <span class="live-driver-name" title="${nev}">${nev}</span>
           <span style="color:#fbbf24;font-size:11px;" title="Üzemanyag">⛽ ${fuelInfo.pct !== null ? Math.round(fuelInfo.pct) + '%' : (fuel === 0 && d.truck && d.truck.fuelRange > 0 ? Math.round(d.truck.fuelRange) + ' km' : fuel + ' L')}</span>
           <span style="color:#6b7280;font-size:11px;min-width:58px;text-align:right;">${speed} km/h</span>
         </div>`;
