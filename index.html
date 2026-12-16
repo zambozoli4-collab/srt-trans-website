@@ -3978,6 +3978,7 @@ window.srtMultiUtvonal = function (e, esc) {
                 <button class="jatek-szuro-btn" data-szuro="ets2" onclick="valtJatekSzuro('ets2')" style="padding:8px 16px;border-radius:8px;background:var(--surface);border:1px solid var(--border);color:var(--muted);font-size:13px;font-weight:700;cursor:pointer;">🚛 ETS2</button>
                 <button class="jatek-szuro-btn" data-szuro="ats" onclick="valtJatekSzuro('ats')" style="padding:8px 16px;border-radius:8px;background:var(--surface);border:1px solid var(--border);color:var(--muted);font-size:13px;font-weight:700;cursor:pointer;">🚚 ATS</button>
                 <button class="jatek-szuro-btn" data-szuro="bus" onclick="valtJatekSzuro('bus')" style="padding:8px 16px;border-radius:8px;background:var(--surface);border:1px solid var(--border);color:var(--muted);font-size:13px;font-weight:700;cursor:pointer;">🚌 Busz</button>
+                <button class="jatek-szuro-btn" data-szuro="haulmp" onclick="valtJatekSzuro('haulmp')" style="padding:8px 16px;border-radius:8px;background:var(--surface);border:1px solid var(--border);color:var(--muted);font-size:13px;font-weight:700;cursor:pointer;">🔁 Haul MP körfuvar</button>
               </div>
               <div style="display:flex; align-items:center; gap:10px;">
                 <button onclick="lepHonap(-1)" style="width:32px;height:32px;border-radius:8px;background:var(--surface);border:1px solid var(--border);color:#fff;cursor:pointer;font-size:14px;">◀</button>
@@ -5830,6 +5831,11 @@ videokGrid.innerHTML = osszesVideo.map((v, i) => `
       return !!(j && (j.gameType === 'ats' || j.fuvarTipus === 'ats'));
     }
 
+    // HaulMP körfuvar: a rakomány "Körjárat" vagy "Körjárat · <rakomány>".
+    function srtJobIsHaulmp(j) {
+      return !!(j && String(j.aru || '').trim().toLowerCase().startsWith('körjárat'));
+    }
+
     // A "Járművek" listából (és bárhonnan máshonnan) egy sofőr nevére kattintva
     // ez nyitja meg a Fuvarok oldalt, az ETS2 fülön, egyenesen az adott sofőr
     // fuvarnaplójával.
@@ -5883,9 +5889,16 @@ videokGrid.innerHTML = osszesVideo.map((v, i) => `
 
       const honapSzurve = honapAktiv ? osszesFuvar.filter(j => j.datum && String(j.datum).startsWith(ha.kulcs)) : osszesFuvar;
       const buszHonap = honapSzurve.filter(j => j.gameType === 'bus' || (j.aru || '').toLowerCase().includes('passenger'));
-      const ets2Honap = honapSzurve.filter(j => !srtJobIsATS(j) && j.gameType !== 'bus' && !(j.aru || '').toLowerCase().includes('passenger'));
+      // HaulMP körfuvar: a launcher a rakományt "Körjárat" / "Körjárat · <rakomány>"
+      // alakban küldi (a szerver ETS2-fuvarként menti) — saját fülre kerül.
+      const haulmpHonap = honapSzurve.filter(j => srtJobIsHaulmp(j));
+      const ets2Honap = honapSzurve.filter(j => !srtJobIsATS(j) && j.gameType !== 'bus' && !(j.aru || '').toLowerCase().includes('passenger') && !srtJobIsHaulmp(j));
       const atsHonap = honapSzurve.filter(j => srtJobIsATS(j));
-      let tablaFuvarok = aktivJatekSzuro === 'ets2' ? ets2Honap : (aktivJatekSzuro === 'ats' ? atsHonap : (aktivJatekSzuro === 'bus' ? buszHonap : honapSzurve));
+      let tablaFuvarok = aktivJatekSzuro === 'ets2' ? ets2Honap
+                       : aktivJatekSzuro === 'ats' ? atsHonap
+                       : aktivJatekSzuro === 'bus' ? buszHonap
+                       : aktivJatekSzuro === 'haulmp' ? haulmpHonap
+                       : honapSzurve;
 
       window.__aktivFuvarLista = tablaFuvarok;
       window.__aktivFuvarSofor = driverName;
@@ -5915,6 +5928,7 @@ videokGrid.innerHTML = osszesVideo.map((v, i) => `
         if (aktivJatekSzuro === 'osszes' || aktivJatekSzuro === 'ets2') panelHtml += osszegzesPanel('ETS2', ets2Honap);
         if (aktivJatekSzuro === 'osszes' || aktivJatekSzuro === 'ats') panelHtml += osszegzesPanel('ATS', atsHonap);
         if (aktivJatekSzuro === 'osszes' || aktivJatekSzuro === 'bus') panelHtml += osszegzesPanel('🚌 Busz', buszHonap);
+        if (aktivJatekSzuro === 'osszes' || aktivJatekSzuro === 'haulmp') panelHtml += osszegzesPanel('🔁 Haul MP körfuvar', haulmpHonap);
         wrap.innerHTML = panelHtml;
       }
 
