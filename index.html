@@ -11852,6 +11852,24 @@ function openJobInfo(game, driverName, index, datum) {
         }
       }
     }
+    // ── HaulMP KÖRJÁRAT: minden lerakó cége, áruja és súlya ──
+    if (/^k[öo]rj[áa]rat/i.test(String(j.aru || '').trim())) {
+      var korjLista = Array.isArray(j.korjaratLerakok) ? j.korjaratLerakok : [];
+      var korjMeg = Array.isArray(j.korjaratMegallok) ? j.korjaratMegallok : [];
+      if (korjLista.length || korjMeg.length > 1) {
+        html += '<div style="grid-column:1/-1;border-top:1px solid rgba(255,255,255,0.1);margin:8px 0 4px;padding-top:8px;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#60a5fa;">🔁 Körfuvar lerakói</div>';
+        html += srtCard('Berakodás', srtEsc(j.honnan || '-'));
+        if (korjLista.length) {
+          var sorok = korjLista.map(function (l, i) {
+            var t = (typeof l.tonna === 'number' && l.tonna > 0) ? ' · ' + String(l.tonna).replace('.', ',') + ' t' : '';
+            return '<b>' + (i + 1) + '.</b> ' + srtEsc(l.ceg || '-') + ' — ' + srtEsc(l.aru || 'ismeretlen áru') + srtEsc(t);
+          }).join('<br>');
+          html += '<div style="grid-column:1/-1;">' + srtCard('Lerakók (' + korjLista.length + ')', sorok, true) + '</div>';
+        } else {
+          html += '<div style="grid-column:1/-1;">' + srtCard('Útvonal cégei', korjMeg.map(function (m) { return srtEsc(m); }).join(' → '), true) + '</div>';
+        }
+      }
+    }
     html += srtCard('Fuvar típusa', srtEsc(jobType));
     html += srtCard('Rögzítés dátuma', srtEsc(j.datum || '-'));
     if (j.truckyUrl) {
