@@ -12348,6 +12348,8 @@ function byId(id) { return document.getElementById(id); }
   function addBack(viewId, sidebarId) {
     var view = document.getElementById(viewId);
     if (!view) return;
+    // Ha már ott a rendes vissza gomb (pl. F5 utáni visszaállításnál), nem cseréljük le.
+    if (view.querySelector('.srt-forced-back')) return;
 
     // Töröljük a korábbi, üres/dupla vissza gombokat csak ebből a nézetből.
     var old = view.querySelectorAll('.srt-v8-back, .fuvarok-back-btn, .srt-visible-back, .srt-forced-back');
@@ -15232,5 +15234,40 @@ a,button,.nav-btn,.tab-btn{-webkit-tap-highlight-color:transparent;touch-action:
 })();
 </script>
 
+<script id="srt-fuvar-frissites-megtartas">
+// Frissítés (F5) után maradjon nyitva a sofőr fuvarnaplója, a kiválasztott hónappal.
+// Csak újratöltéskor lép működésbe, a menü viselkedése nem változik.
+(function () {
+  const KULCS = 'srt_fuvar_frissites';
+
+  window.addEventListener('pagehide', function () {
+    const nezet = document.getElementById('jobs-view');
+    const nyitva = location.hash === '#fuvarok' && currentDriver && nezet && nezet.style.display !== 'none';
+    try {
+      if (nyitva) sessionStorage.setItem(KULCS, JSON.stringify({ sofor: currentDriver, offset: aktivHonapOffset, honapAktiv: honapAktiv }));
+      else sessionStorage.removeItem(KULCS);
+    } catch (e) {}
+  });
+
+  const nav = performance.getEntriesByType('navigation')[0];
+  let mentett = null;
+  try { mentett = JSON.parse(sessionStorage.getItem(KULCS)); } catch (e) {}
+  if (!mentett || !nav || nav.type !== 'reload' || location.hash !== '#fuvarok') return;
+
+  function visszaallit() {
+    // A 120 ms-os kezdeti nézet-alaphelyzetbe állítás után futunk.
+    setTimeout(async function () {
+      if (!allData) { try { await loadJsonBin(false); } catch (e) {} }
+      // Ha közben a felhasználó már máshova kattintott, nem rángatjuk vissza.
+      if (location.hash !== '#fuvarok' || currentDriver) return;
+      aktivHonapOffset = mentett.offset || 0;
+      honapAktiv = mentett.honapAktiv !== false;
+      window.showDriverJobs(mentett.sofor);
+    }, 300);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', visszaallit);
+  else visszaallit();
+})();
+</script>
 </body>
 </html>
