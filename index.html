@@ -5785,32 +5785,15 @@ videokGrid.innerHTML = osszesVideo.map((v, i) => `
       const driverId = btn.dataset.driverId;
       const driverName = btn.dataset.driverName;
       if (!confirm(`Biztosan törlöd ${driverName} sofőrt és összes fuvarát?`)) return;
-      // FONTOS: NEM írunk közvetlenül Firebase-be. A Firebase szabályai a böngészőből
-      // érkező, nem hitelesített írást elutasítják, és a bot a saját memóriájából
-      // amúgy is visszaírná a törölt sofőrt. Ezért a bot /torol-statisztika
-      // végpontját hívjuk (ugyanaz, mint a fuvartörlésnél a /torol-fuvar).
+      delete allData[driverId];
+      delete allJobs[jobKey(driverName)];
       try {
-        const res = await fetch(`${UPLOAD_API.replace('/upload', '/torol-statisztika')}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-Upload-Secret': UPLOAD_SECRET },
-          body: JSON.stringify({ discordNev: driverId, truckyNev: driverName })
-        });
-        let valasz = {};
-        try { valasz = await res.json(); } catch (_) {}
-        if (!res.ok) throw new Error(valasz.error || `HTTP ${res.status}`);
-        if (!valasz.torolveKulcsok || valasz.torolveKulcsok.length === 0) {
-          throw new Error('a bot nem találta ezt a sofőrt a memóriájában');
-        }
-        // Helyi állapot frissítése az azonnali visszajelzéshez
-        valasz.torolveKulcsok.forEach(k => delete allData[k]);
-        delete allData[driverId];
-        delete allJobs[jobKey(driverName)];
+        await saveSrtData();
         document.getElementById('jobs-view').style.display = 'none';
         currentDriver = null;
         renderDrivers();
       } catch(e) {
-        console.error('deleteDriver hiba:', e);
-        alert('❌ Hiba a törlés során!' + (e.message ? ' (' + e.message + ')' : ''));
+        alert('❌ Hiba a törlés során!');
       }
     }
 
