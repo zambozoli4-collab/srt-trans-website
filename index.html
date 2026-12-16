@@ -5839,6 +5839,18 @@ videokGrid.innerHTML = osszesVideo.map((v, i) => `
       return !!(j && (j.gameType === 'ats' || j.fuvarTipus === 'ats'));
     }
 
+    // Buszos fuvar: gameType 'bus', vagy a rakomány utas ("passengers" / magyarul
+    // "Utasok"), vagy vannak buszos adatai (utasszám, megállók, elégedettség).
+    function srtJobIsBus(j) {
+      if (!j) return false;
+      if (j.gameType === 'bus' || j.fuvarTipus === 'bus') return true;
+      const aru = String(j.aru || '').trim().toLowerCase();
+      if (aru.includes('passenger') || /^utas(ok)?$/.test(aru)) return true;
+      return j.busUtasokTervezett != null || j.busUtasokTenyleges != null ||
+             j.busElegedettseg != null || j.busSzakaszok != null ||
+             (Array.isArray(j.busMegallok) && j.busMegallok.length > 0);
+    }
+
     // HaulMP körfuvar: a rakomány "Körjárat" vagy "Körjárat · <rakomány>".
     function srtJobIsHaulmp(j) {
       return !!(j && String(j.aru || '').trim().toLowerCase().startsWith('körjárat'));
@@ -5896,11 +5908,11 @@ videokGrid.innerHTML = osszesVideo.map((v, i) => `
       }
 
       const honapSzurve = honapAktiv ? osszesFuvar.filter(j => j.datum && String(j.datum).startsWith(ha.kulcs)) : osszesFuvar;
-      const buszHonap = honapSzurve.filter(j => j.gameType === 'bus' || (j.aru || '').toLowerCase().includes('passenger'));
+      const buszHonap = honapSzurve.filter(j => srtJobIsBus(j));
       // HaulMP körfuvar: a launcher a rakományt "Körjárat" / "Körjárat · <rakomány>"
       // alakban küldi (a szerver ETS2-fuvarként menti) — saját fülre kerül.
       const haulmpHonap = honapSzurve.filter(j => srtJobIsHaulmp(j));
-      const ets2Honap = honapSzurve.filter(j => !srtJobIsATS(j) && j.gameType !== 'bus' && !(j.aru || '').toLowerCase().includes('passenger') && !srtJobIsHaulmp(j));
+      const ets2Honap = honapSzurve.filter(j => !srtJobIsATS(j) && !srtJobIsBus(j) && !srtJobIsHaulmp(j));
       const atsHonap = honapSzurve.filter(j => srtJobIsATS(j));
       let tablaFuvarok = aktivJatekSzuro === 'ets2' ? ets2Honap
                        : aktivJatekSzuro === 'ats' ? atsHonap
@@ -6120,7 +6132,8 @@ videokGrid.innerHTML = osszesVideo.map((v, i) => `
           var stLabel = '', stColor = 'rgba(255,255,255,0.4)';
           switch(st) {
             case 'tmp':    stLabel = '&#127760; TruckersMP'; stColor = '#f59e0b'; break;
-            case 'hullmp': stLabel = '&#127760; HullMP';     stColor = '#a78bfa'; break;
+            case 'haulmp':
+            case 'hullmp': stLabel = '&#128666; HaulMP';     stColor = '#a78bfa'; break;
             case 'convoy': stLabel = '&#128101; Convoy';     stColor = '#34d399'; break;
             case 'sp':     stLabel = '&#127918; Singleplayer'; stColor = 'rgba(200,200,200,0.7)'; break;
             default:       stLabel = st; break;
