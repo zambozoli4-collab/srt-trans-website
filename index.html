@@ -5798,7 +5798,13 @@ videokGrid.innerHTML = osszesVideo.map((v, i) => `
       }
     }
 
+    // A kiválasztott fül (ETS2 / ATS / Busz / Haul MP körfuvar / Összes) frissítés után is megmarad.
+    const JATEK_SZUROK = ['osszes', 'ets2', 'ats', 'bus', 'haulmp'];
     let aktivJatekSzuro = 'ets2';
+    try {
+      const mentettSzuro = localStorage.getItem('srt_jatek_szuro');
+      if (JATEK_SZUROK.includes(mentettSzuro)) aktivJatekSzuro = mentettSzuro;
+    } catch (e) {}
     let aktivHonapOffset = 0;
     let honapAktiv = true; // false = "Összes hónap" (minden fuvar látszik), true = az aktivHonapOffset szerinti hónapra szűrve
     const HONAP_NEVEK = ['Január','Február','Március','Április','Május','Június','Július','Augusztus','Szeptember','Október','November','December'];
@@ -5823,7 +5829,9 @@ videokGrid.innerHTML = osszesVideo.map((v, i) => `
     };
 
     window.valtJatekSzuro = function(szuro) {
+      if (!JATEK_SZUROK.includes(szuro)) return;
       aktivJatekSzuro = szuro;
+      try { localStorage.setItem('srt_jatek_szuro', szuro); } catch (e) {}
       if (currentDriver) showDriverJobs(currentDriver);
     };
 
