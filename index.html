@@ -10234,7 +10234,9 @@ onValue(ref(db, 'flottaValos'), (snapshot) => {
               📅 ${formazDatum(r.letrehozva)}
             </div>
             <div id="jelentkezo-edit-${r.uid}" style="display:none;margin-top:8px;flex-direction:column;gap:6px;">
-              <label style="font-size:12.5px;color:var(--text);">Email cím (a bejelentkezési fiók email címe is átíródik)</label>
+              <label style="font-size:12.5px;color:var(--text);">Felhasználónév (a kártya tetején látható név)</label>
+<input data-mezo="nev" data-eredeti="${escAttr(r.nev)}" value="${escAttr(r.nev)}" style="padding:9px 11px;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;">
+<label style="font-size:12.5px;color:var(--text);">Email cím (a bejelentkezési fiók email címe is átíródik)</label>
               <input id="jelentkezo-edit-email-${r.uid}" type="email" data-eredeti="${escAttr(r.email)}" value="${escAttr(r.email)}" style="padding:9px 11px;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;">
               <label style="font-size:12.5px;color:var(--text);margin-top:4px;">Discord név (pontosan, ahogy Discordon szerepel)</label>
               <input id="jelentkezo-edit-discord-${r.uid}" value="${escAttr(r.discordNev)}" style="padding:9px 11px;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;">
@@ -10242,6 +10244,27 @@ onValue(ref(db, 'flottaValos'), (snapshot) => {
               <input id="jelentkezo-edit-trucky-${r.uid}" value="${escAttr(r.truckyNev)}" style="padding:9px 11px;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;">
               <label style="font-size:12.5px;color:var(--text);margin-top:4px;">SRT-Trans felhasználónév (játékon belüli / launcher név)</label>
               <input id="jelentkezo-edit-srt-${r.uid}" value="${escAttr(r.srtNev)}" placeholder="Ha üres, a Trucky név lesz" style="padding:9px 11px;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;">
+<label style="font-size:12.5px;color:var(--text);">Életkor</label>
+<input data-mezo="eletkor" data-eredeti="${escAttr(r.eletkor)}" value="${escAttr(r.eletkor)}" style="padding:9px 11px;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;">
+<label style="font-size:12.5px;color:var(--text);">Mióta játszik</label>
+<input data-mezo="otaJatszol" data-eredeti="${escAttr(r.otaJatszol)}" value="${escAttr(r.otaJatszol)}" style="padding:9px 11px;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;">
+<label style="font-size:12.5px;color:var(--text);">Steam</label>
+<input data-mezo="steam" data-eredeti="${escAttr(r.steam)}" value="${escAttr(r.steam)}" style="padding:9px 11px;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;">
+<label style="font-size:12.5px;color:var(--text);">Eredeti ETS2</label>
+<input data-mezo="ets2Eredeti" data-eredeti="${escAttr(r.ets2Eredeti)}" value="${escAttr(r.ets2Eredeti)}" style="padding:9px 11px;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;">
+<label style="font-size:12.5px;color:var(--text);">Tagja más VTC-nek</label>
+<input data-mezo="masVtc" data-eredeti="${escAttr(r.masVtc)}" value="${escAttr(r.masVtc)}" style="padding:9px 11px;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;">
+<label style="font-size:12.5px;color:var(--text);">Melyik VTC</label>
+<input data-mezo="masVtcMelyik" data-eredeti="${escAttr(r.masVtcMelyik)}" value="${escAttr(r.masVtcMelyik)}" style="padding:9px 11px;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;">
+<label style="font-size:12.5px;color:var(--text);">Volt már tag</label>
+<input data-mezo="voltMarTagja" data-eredeti="${escAttr(r.voltMarTagja)}" value="${escAttr(r.voltMarTagja)}" style="padding:9px 11px;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;">
+<label style="font-size:12.5px;color:var(--text);">Egyéb megjegyzés</label>
+<textarea data-mezo="egyeb" data-eredeti="${escAttr(r.egyeb)}" rows="3" style="padding:9px 11px;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;">${(r.egyeb||'').replace(/</g,'&lt;')}</textarea>
+<label style="font-size:12.5px;color:var(--text);">Forrás</label>
+<select data-mezo="marIsmertSofor" data-tipus="bool" data-eredeti="${!!r.marIsmertSofor}" style="padding:9px 11px;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;">
+<option value="false" ${r.marIsmertSofor?'':'selected'}>Magától talált a weboldalra</option>
+<option value="true" ${r.marIsmertSofor?'selected':''}>Trucky felkérésből érkezett</option>
+</select>
               <div style="display:flex;gap:8px;margin-top:6px;">
                 <button onclick="mentiJelentkezoNeveket('${r.uid}')" style="flex:1;padding:8px;background:rgba(34,197,94,0.15);color:#4ade80;border:1px solid rgba(34,197,94,0.3);border-radius:8px;cursor:pointer;font-weight:700;font-size:12px;">💾 Mentés</button>
                 <button onclick="megsemJelentkezoSzerkesztes('${r.uid}')" style="flex:1;padding:8px;background:rgba(148,163,184,0.15);color:#cbd5e1;border:1px solid rgba(148,163,184,0.3);border-radius:8px;cursor:pointer;font-weight:700;font-size:12px;">Mégse</button>
@@ -10294,6 +10317,16 @@ onValue(ref(db, 'flottaValos'), (snapshot) => {
         if (statuszEl) { statuszEl.textContent = '❌ Érvénytelen email cím.'; statuszEl.style.color = '#f87171'; }
         return;
       }
+      const extra = {};
+      document.querySelectorAll(`#jelentkezo-edit-${uid} [data-mezo]`).forEach(el => {
+        const ertek = el.value.trim();
+        if (ertek === el.dataset.eredeti.trim()) return;
+        extra[el.dataset.mezo] = el.dataset.tipus === 'bool' ? ertek === 'true' : ertek;
+      });
+      if (extra.nev === '') {
+        if (statuszEl) { statuszEl.textContent = '❌ A felhasználónév nem lehet üres.'; statuszEl.style.color = '#f87171'; }
+        return;
+      }
       if (statuszEl) { statuszEl.textContent = '⏳ Mentés...'; statuszEl.style.color = 'var(--muted)'; }
       try {
         if (emailValtozott) {
@@ -10311,7 +10344,7 @@ onValue(ref(db, 'flottaValos'), (snapshot) => {
         const res = await fetch(`${DB_URL}/regisztraciok/${uid}.json${await regAuthQS()}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ discordNev: ujDiscordNev, truckyNev: ujTruckyNev, srtNev: ujSrtNev })
+          body: JSON.stringify({ discordNev: ujDiscordNev, truckyNev: ujTruckyNev, srtNev: ujSrtNev, ...extra })
         });
         if (!res.ok) throw new Error('Mentés sikertelen');
         const discordTxt = document.getElementById(`jelentkezo-discord-txt-${uid}`);
@@ -10322,7 +10355,7 @@ onValue(ref(db, 'flottaValos'), (snapshot) => {
         if (srtTxt) srtTxt.textContent = ujSrtNev;
         if (srtInput) srtInput.value = ujSrtNev;
         if (statuszEl) { statuszEl.textContent = '✅ Mentve!'; statuszEl.style.color = '#4ade80'; }
-        setTimeout(() => window.megsemJelentkezoSzerkesztes(uid), 900);
+        setTimeout(() => window.toltiJelentkezoket(), 900); // kártya újrarajzolása a friss adatokkal
       } catch (e) {
         if (statuszEl) { statuszEl.textContent = '❌ Hiba: ' + e.message; statuszEl.style.color = '#f87171'; }
       }
