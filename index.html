@@ -4518,14 +4518,15 @@ window.srtMultiUtvonal = function (e, esc) {
         </div>
         <div style="position:relative;margin-bottom:10px;">
           <span style="position:absolute;left:13px;top:50%;transform:translateY(-50%);font-size:15px;opacity:0.65;pointer-events:none;">🚛</span>
-          <input type="text" id="reg-trucky-nev" placeholder="Trucky Név (Trucky felhasználóneved) *" style="width:100%;padding:12px 12px 12px 38px;border-radius:8px;border:1px solid rgba(255,255,255,0.18);background:rgba(7,13,24,0.5);color:#fff;font-size:14px;box-sizing:border-box;" />
+          <input type="text" id="reg-trucky-nev" placeholder="Trucky Név (ha van Trucky fiókod)" style="width:100%;padding:12px 12px 12px 38px;border-radius:8px;border:1px solid rgba(255,255,255,0.18);background:rgba(7,13,24,0.5);color:#fff;font-size:14px;box-sizing:border-box;" />
         </div>
-        <p style="font-size:11px;color:var(--muted);margin:-6px 0 10px;">A pontosan ugyanaz a Trucky felhasználónév kell, amivel a <a href="https://hub.truckyapp.com/users" target="_blank" style="color:var(--orange);">hub.truckyapp.com</a>-on regisztrálsz — így tudja a bot automatikusan összekötni a Discord és a Trucky fiókodat.</p>
+        <p style="font-size:11px;color:#f59e0b;margin:-6px 0 6px;"><strong>A Trucky név és az SRT-Trans név közül legalább az egyiket meg kell adnod.</strong> Ha nincs Trucky fiókod, elég az SRT-Trans név.</p>
+        <p style="font-size:11px;color:var(--muted);margin:0 0 10px;">Ha van Trucky fiókod: pontosan ugyanaz a Trucky felhasználónév kell, amivel a <a href="https://hub.truckyapp.com/users" target="_blank" style="color:var(--orange);">hub.truckyapp.com</a>-on regisztrálsz — így tudja a bot automatikusan összekötni a Discord és a Trucky fiókodat.</p>
         <div style="position:relative;margin-bottom:6px;">
           <span style="position:absolute;left:13px;top:50%;transform:translateY(-50%);font-size:15px;opacity:0.65;pointer-events:none;">🖥️</span>
-          <input type="text" id="reg-srt-nev" placeholder="SRT-Trans játékon belüli név (opcionális)" style="width:100%;padding:12px 12px 12px 38px;border-radius:8px;border:1px solid rgba(249,115,22,0.25);background:rgba(7,13,24,0.5);color:#fff;font-size:14px;box-sizing:border-box;" />
+          <input type="text" id="reg-srt-nev" placeholder="SRT-Trans név (a launcherben megadott sofőrnév)" style="width:100%;padding:12px 12px 12px 38px;border-radius:8px;border:1px solid rgba(249,115,22,0.25);background:rgba(7,13,24,0.5);color:#fff;font-size:14px;box-sizing:border-box;" />
         </div>
-        <p style="font-size:11px;color:var(--muted);margin:-2px 0 14px;">Ha telepíted az <strong style="color:var(--orange);">srt-trans.dll</strong> plugint, ide írd a játékon belüli profil neved. Ez alapján köti össze a bot a fuvaraidat a fiókodhoz. Ha ugyanaz mint a Trucky neved, hagyd üresen.</p>
+        <p style="font-size:11px;color:var(--muted);margin:-2px 0 14px;">Ha telepíted az <strong style="color:var(--orange);">srt-trans.dll</strong> plugint, ide írd a játékon belüli profil neved. Ez alapján köti össze a bot a fuvaraidat a fiókodhoz. Pontosan ugyanazt add meg, mint a launcher „Sofőr neve” mezőjében. Ha van Trucky fiókod és ugyanaz a neved, hagyd üresen.</p>
         <div style="position:relative;margin-bottom:10px;">
           <span style="position:absolute;left:13px;top:50%;transform:translateY(-50%);font-size:15px;opacity:0.65;pointer-events:none;">🎂</span>
           <input type="number" id="reg-eletkor" placeholder="Életkor *" min="1" max="120" style="width:100%;padding:12px 12px 12px 38px;border-radius:8px;border:1px solid rgba(255,255,255,0.18);background:rgba(7,13,24,0.5);color:#fff;font-size:14px;box-sizing:border-box;" />
@@ -9805,8 +9806,13 @@ onValue(ref(db, 'flottaValos'), (snapshot) => {
       const egyeb = document.getElementById('reg-egyeb').value.trim();
       const elfogadta = document.getElementById('reg-elfogad-szabalyzat').checked;
 
-      if (!nev || !email || !jelszo || !jelszoMeg || !discordNev || !truckyNev || !eletkor || !ets2Eredeti || !otaJatszol || !masVtc || !voltMarTagja) {
+      if (!nev || !email || !jelszo || !jelszoMeg || !discordNev || !eletkor || !ets2Eredeti || !otaJatszol || !masVtc || !voltMarTagja) {
         errEl.textContent = '❌ Kérlek tölts ki minden kötelező (*) mezőt!';
+        return;
+      }
+      // Trucky név VAGY SRT-Trans név — legalább az egyik kell (mindkettő nem kötelező).
+      if (!truckyNev && !srtNev) {
+        errEl.textContent = '❌ Add meg a Trucky nevedet vagy az SRT-Trans nevedet (legalább az egyiket)!';
         return;
       }
       if (!elfogadta) {
@@ -9827,12 +9833,16 @@ onValue(ref(db, 'flottaValos'), (snapshot) => {
       submitBtn.textContent = 'Feldolgozás...';
 
       try {
-        const marIsmert = await marIsmertSoforE(truckyNev);
+        const marIsmert = await marIsmertSoforE(truckyNev || srtNev);
         const cred = await createUserWithEmailAndPassword(auth, email, jelszo);
         await updateProfile(cred.user, { displayName: nev });
 
         const ismertAdmin = ismertAdminDiscordNev(discordNev);
         const ismertFoadmin = ismertFoadminDiscordNev(discordNev);
+        // Akinek a Discordon már megvan az SRT rangja, annak nem kell 3000 km —
+        // a regisztrációja rögtön jóváhagyott.
+        const marVanRangja = ismertAdmin ? false : await ellenorziSrtRangot(discordNev, truckyNev);
+        var regJovahagyva = ismertAdmin || marVanRangja;
 
         const regisztracio = {
           nev, email, discordNev, truckyNev,
@@ -9840,7 +9850,8 @@ onValue(ref(db, 'flottaValos'), (snapshot) => {
           eletkor, steam,
           ets2Eredeti, otaJatszol, masVtc, masVtcMelyik, voltMarTagja, egyeb,
           marIsmertSofor: marIsmert,
-          statusz: ismertAdmin ? 'jovahagyva' : 'fuggoben',
+          statusz: regJovahagyva ? 'jovahagyva' : 'fuggoben',
+          ...(marVanRangja ? { jovahagyasModja: 'srt-rang' } : {}),
           adminByRecord: ismertAdmin,
           foadminByRecord: ismertFoadmin,
           letrehozva: new Date().toISOString(),
@@ -9870,7 +9881,9 @@ onValue(ref(db, 'flottaValos'), (snapshot) => {
         window.switchAuthTab('login');
         alert(ismertAdmin
           ? '✅ Sikeres regisztráció! Adminként azonnal hozzáférsz mindenhez.'
-          : '✅ Sikeres regisztráció! A fiókod jóváhagyásra vár, illetve automatikusan aktiválódik, ha megvan a 3000 km Truckyban.');
+          : regJovahagyva
+            ? '✅ Sikeres regisztráció! Már van SRT rangod, így a fiókod azonnal aktív.'
+            : '✅ Sikeres regisztráció! A fiókod jóváhagyásra vár — egy admin hamarosan jóváhagyja.');
       } catch (e) {
         errEl.textContent = '❌ ' + magyarHiba(e.code);
       } finally {
@@ -10491,7 +10504,8 @@ onValue(ref(db, 'flottaValos'), (snapshot) => {
       const fuvarokLockDenied = document.getElementById('fuvarok-lock-denied');
       const fuvarokContent = document.getElementById('fuvarok-content');
 
-      const jogosult = currentVanRangja || isAdminUser();
+      // Jogosult: van SRT rangja, admin, VAGY egy admin jóváhagyta a regisztrációját.
+      const jogosult = currentVanRangja || isAdminUser() || currentStatusz === 'jovahagyva';
       const bejelentkezve = !!currentUser;
       console.log('[GATE DEBUG] currentVanRangja:', currentVanRangja, '| isAdminUser():', isAdminUser(), '| jogosult:', jogosult, '| bejelentkezve:', bejelentkezve);
 
@@ -10783,7 +10797,7 @@ onValue(ref(db, 'flottaValos'), (snapshot) => {
           } else if (currentStatusz === 'elutasitva') {
             statusMsgEl.innerHTML = '<span style="color:#f87171;">❌ A jelentkezésed elutasításra került.</span>';
           } else if (currentStatusz === 'fuggoben') {
-            statusMsgEl.innerHTML = '<span style="color:#f59e0b;">⏳ Jóváhagyásra vár, vagy vezess Truckyban 3000 km-t az automatikus aktiváláshoz.</span>';
+            statusMsgEl.innerHTML = '<span style="color:#f59e0b;">⏳ A fiókod jóváhagyásra vár — egy admin hamarosan jóváhagyja.</span>';
           } else {
             statusMsgEl.innerHTML = '';
           }
