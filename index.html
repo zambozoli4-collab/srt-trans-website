@@ -5718,9 +5718,122 @@ videokGrid.innerHTML = osszesVideo.map((v, i) => `
     }
     // Egy sofőr avatar HTML-jét adja vissza (feltöltött fotó → egyedi emoji →
     // generált identicon sorrendben), bárhonnan hívható (lista, részletező oldal).
+    // ── Sofőrök saját profilképei (a bot /sofor-avatarok végpontja adja:
+    // kisbetűs név → kép URL). Ezek elsőbbséget élveznek minden más képpel szemben.
+    const SOFOR_AVATAR_API = 'https://bot.srt-trans.hu';
+    window.srtSoforAvatarok = window.srtSoforAvatarok || {};
+    let soforAvatarokIgeret = null;
+    function soforAvatarokBetolt(force) {
+      if (soforAvatarokIgeret && !force) return soforAvatarokIgeret;
+      soforAvatarokIgeret = fetch(SOFOR_AVATAR_API + '/sofor-avatarok')
+        .then(r => r.ok ? r.json() : {})
+        .then(t => { window.srtSoforAvatarok = t || {}; return true; })
+        .catch(() => false);
+      return soforAvatarokIgeret;
+    }
+    soforAvatarokBetolt();
+
+    // Igaz, ha a megadott sofőrnév a bejelentkezett felhasználó saját neve.
+    // (Csak a felületet vezérli; a szerver a tokenből dönti el, kié a kép.)
+    function srtSajatSoforE(name) {
+      const rec = window.srtCurrentRecord;
+      if (!window.srtAuthUser || !rec || rec.statusz !== 'jovahagyva') return false;
+      const n = String(name || '').trim().toLowerCase();
+      if (!n) return false;
+      return [rec.srtNev, rec.truckyNev, rec.nev, rec.discordNev]
+        .some(x => String(x || '').trim().toLowerCase() === n);
+    }
+
+    // A kiválasztott képet 256×256-os, középre vágott JPG-vé alakítja.
+    function sajatAvatarKepAtmeretez(file) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          const S = 256, oldal = Math.min(img.width, img.height);
+          const c = document.createElement('canvas');
+          c.width = S; c.height = S;
+          c.getContext('2d').drawImage(img, (img.width - oldal) / 2, (img.height - oldal) / 2, oldal, oldal, 0, 0, S, S);
+          URL.revokeObjectURL(url);
+          resolve(c.toDataURL('image/jpeg', 0.9));
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('A fájl nem olvasható képként')); };
+        img.src = url;
+      });
+    }
+
+    // Kattintás egy avatarra: ha a saját nevünk, fájlválasztó → feltöltés.
+    window.sajatAvatarKattint = function (event, name) {
+      if (!srtSajatSoforE(name)) return;
+      if (event) event.stopPropagation();
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = 'image/png,image/jpeg,image/webp';
+      input.onchange = async () => {
+        const file = input.files && input.files[0];
+        if (!file) return;
+        if (!/^image\/(png|jpeg|webp)$/.test(file.type)) { alert('Csak PNG, JPG vagy WebP kép tölthető fel.'); return; }
+        if (file.size > 10 * 1024 * 1024) { alert('A kép túl nagy (max. 10 MB).'); return; }
+        try {
+          const kep = await sajatAvatarKepAtmeretez(file);
+          const idToken = await window.srtAuthUser.getIdToken();
+          const res = await fetch(SOFOR_AVATAR_API + '/sajat-avatar', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ idToken, kep })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.url) throw new Error(data.error || ('Szerver hiba: ' + res.status));
+          const rec = window.srtCurrentRecord || {};
+          [rec.srtNev, rec.truckyNev, rec.nev, rec.discordNev, name].forEach(x => {
+            const k = String(x || '').trim().toLowerCase();
+            if (k) window.srtSoforAvatarok[k] = data.url;
+          });
+          rec.avatarUrl = data.url;
+          sajatAvatarFrissitMindenhol();
+        } catch (e) {
+          alert('Profilkép feltöltési hiba: ' + e.message);
+          console.error(e);
+        }
+      };
+      input.click();
+    };
+
+    // Feltöltés után újrarajzolja a listát és a nyitott részletező fejléceket.
+    function sajatAvatarFrissitMindenhol() {
+      try { if (typeof renderDrivers === 'function' && document.getElementById('driversList')) renderDrivers(); } catch (_) {}
+      const n1 = document.getElementById('detailName')?.textContent;
+      const d1 = document.getElementById('detailAvatar');
+      if (d1 && n1) { d1.innerHTML = driverAvatarHtml(n1, 52); sajatAvatarKattinthatova(d1, n1); }
+      const d2 = document.getElementById('dstat-avatar');
+      if (d2 && d2.dataset.soforNev) { d2.innerHTML = driverAvatarHtml(d2.dataset.soforNev, 52); sajatAvatarKattinthatova(d2, d2.dataset.soforNev); }
+    }
+
+    // Egy avatar-tárolót kattinthatóvá tesz, ha a saját sofőrünké.
+    function sajatAvatarKattinthatova(el, name) {
+      if (!el) return;
+      el.dataset.soforNev = name;
+      if (srtSajatSoforE(name)) {
+        el.style.cursor = 'pointer';
+        el.title = 'Kattints a profilképed cseréjéhez';
+        el.onclick = (ev) => window.sajatAvatarKattint(ev, name);
+      } else {
+        el.style.cursor = '';
+        el.title = '';
+        el.onclick = null;
+      }
+    }
+    // A bejelentkezési adatok később érkeznek meg, mint a lista: ekkor frissítünk.
+    window.addEventListener('srt-auth-ready', () => { soforAvatarokBetolt(true).then(sajatAvatarFrissitMindenhol); });
+
     function driverAvatarHtml(name, sizePx) {
       const size = sizePx || 40;
       const nameKey = String(name || '').trim().toLowerCase();
+      const sajatKep = window.srtSoforAvatarok && window.srtSoforAvatarok[nameKey];
+      if (sajatKep && /^https:\/\//.test(sajatKep)) {
+        const kepEsc = String(sajatKep).replace(/"/g, '&quot;');
+        return `<img src="${kepEsc}" style="width:${size}px;height:${size}px;object-fit:cover;border-radius:8px;" onerror="this.style.display='none';this.parentElement.innerHTML='🚛'"/>`;
+      }
       const vezetosegId = VEZETOSEG_NEV_TERKEP[nameKey];
       const vezetosegKep = vezetosegId ? (allData && allData['_avatar_' + vezetosegId]) : null;
       const emojiIkon = DRIVER_EMOJI_TERKEP[nameKey];
@@ -5742,6 +5855,7 @@ videokGrid.innerHTML = osszesVideo.map((v, i) => `
         list.innerHTML = '<div style="padding: 12px 18px; color: var(--muted); font-size: 13px;">⚠️ Nincs adat</div>';
         return;
       }
+      await Promise.race([soforAvatarokBetolt(), new Promise(r => setTimeout(r, 1500))]);
       const drivers = Object.entries(allData).filter(([id]) => !id.startsWith('_'));
       const SORT_KEY_OVERRIDE = { 'kellermilan150': '1500447554830340227' };
       const sortKeyFor = (entry) => {
@@ -5793,7 +5907,7 @@ videokGrid.innerHTML = osszesVideo.map((v, i) => `
           <div class="driver-sidebar-item" onclick="openDriverStats('${nameEsc}')" id="driver-${name.replace(/[^a-zA-Z0-9]/g,'_')}"
             style="padding: 10px 18px; cursor: pointer; border-left: 3px solid transparent; transition: all 0.15s; display: flex; align-items: center; gap: 8px;">
             <div style="min-width:20px; text-align:center; font-size:12px; font-weight:700; color:var(--muted); flex-shrink:0;">${idx + 1}.</div>
-            <div style="width: 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden;">
+            <div ${srtSajatSoforE(name) ? `onclick="sajatAvatarKattint(event, '${nameEsc}')" title="Kattints a profilképed cseréjéhez"` : ''} style="width: 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden;">
                 ${avatarKepHtml}
               </div>
             <div class="driver-sidebar-name-wrap" style="overflow: hidden; flex:1;">
@@ -5932,6 +6046,7 @@ videokGrid.innerHTML = osszesVideo.map((v, i) => `
       }
       document.getElementById('jobs-view').style.display = 'block';
       document.getElementById('detailAvatar').innerHTML = driverAvatarHtml(driverName, 52);
+      sajatAvatarKattinthatova(document.getElementById('detailAvatar'), driverName);
       document.getElementById('detailName').textContent = driverName;
       const u = Object.values(allData || {}).find(d => d && d.truckyName === driverName) || {};
       const osszesFuvar = allJobs[jobKey(driverName)] || [];
@@ -6470,6 +6585,7 @@ videokGrid.innerHTML = osszesVideo.map((v, i) => `
         }
         document.getElementById('dstat-name').textContent = name;
         document.getElementById('dstat-avatar').innerHTML = driverAvatarHtml(name, 52);
+        sajatAvatarKattinthatova(document.getElementById('dstat-avatar'), name);
         statJatek = 'ets2';
         ov.classList.add('open');
         ov.scrollTop = 0;
@@ -14557,8 +14673,12 @@ function initLiveTerkep() {
   // A csempe réteg visszakerül, DE a hiányzó/üres csempéknél nincs fehér/kocka:
   // az errorTileUrl egy teljesen átlátszó pixel, így a hiányzó csempék helyén a
   // térkép szürke háttere (#3a4151) látszik át, és a csempe egybeolvad a háttérrel.
+  // JAVÍTVA: a réteg maxZoom-ja 8 volt, a térképé 12 — a 8-nál jobban
+  // nagyított nézetben a Leaflet ELREJTI a réteget, ezért tűnt el az út.
+  // Most a réteg is 12-ig él, a 8-as szintű csempéket felnagyítva mutatja
+  // (maxNativeZoom: 8 — nagyobb felbontású csempe nincs a szerveren).
   liveTileLayer = L.tileLayer(ETS2_TILES, {
-    minZoom: 2, maxZoom: 8, maxNativeZoom: 8,
+    minZoom: 2, maxZoom: 12, maxNativeZoom: 8,
     tileSize: 256,
     noWrap: true,
     // Átlátszó 1x1 px: hiányzó csempénél a szürke háttér látszik, nem fehér kocka.
