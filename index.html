@@ -3110,9 +3110,55 @@ body { font-size: 15px; }
 #page-fuvarok .srt-rakomany-table-icon .srt-rakomany-kep{width:56px !important;height:56px !important;object-fit:contain !important;display:block !important;}
 </style>
 <script>
+// ── Városnevek magyarítása (CSAK megjelenítés — az elmentett adat eredeti marad) ──
+// Csak a bevett magyar nevű városok; a többi változatlan. Ugyanez a lista fut a
+// launcherben (MainForm.cs VarosHu) és a játékbeli kijelzőn (SrtOverlay.cpp).
+// A kulcs ékezet nélküli kisbetűs alak, így "Timișoara", "Timişoara" és "Timisoara" is egyezik.
+(function () {
+  var T = {
+    'wien':'Bécs','vienna':'Bécs',
+    'bratislava':'Pozsony','kosice':'Kassa','banska bystrica':'Besztercebánya','nitra':'Nyitra',
+    'zilina':'Zsolna','trnava':'Nagyszombat','trencin':'Trencsén','presov':'Eperjes','poprad':'Poprád',
+    'komarno':'Révkomárom','levice':'Léva','lucenec':'Losonc','rimavska sobota':'Rimaszombat','nove zamky':'Érsekújvár',
+    'bucuresti':'Bukarest','bucharest':'Bukarest','cluj-napoca':'Kolozsvár','cluj napoca':'Kolozsvár',
+    'timisoara':'Temesvár','oradea':'Nagyvárad','brasov':'Brassó','targu mures':'Marosvásárhely',
+    'sibiu':'Nagyszeben','constanta':'Konstanca','galati':'Galac','bacau':'Bákó',
+    'resita':'Resicabánya','hunedoara':'Vajdahunyad','deva':'Déva','satu mare':'Szatmárnémeti',
+    'baia mare':'Nagybánya','alba iulia':'Gyulafehérvár','miercurea ciuc':'Csíkszereda','sfantu gheorghe':'Sepsiszentgyörgy',
+    'beograd':'Belgrád','belgrade':'Belgrád','novi sad':'Újvidék','subotica':'Szabadka',
+    'zagreb':'Zágráb','rijeka':'Fiume','osijek':'Eszék',
+    'sofia':'Szófia','sofiya':'Szófia',
+    'praha':'Prága','prague':'Prága',
+    'warszawa':'Varsó','warsaw':'Varsó','krakow':'Krakkó',
+    'roma':'Róma','rome':'Róma','milano':'Milánó','milan':'Milánó','napoli':'Nápoly','naples':'Nápoly',
+    'venezia':'Velence','venice':'Velence',
+    'athina':'Athén','athens':'Athén','thessaloniki':'Szaloniki','patra':'Patrasz',
+    'istanbul':'Isztambul',
+    'sankt-peterburg':'Szentpétervár','st. petersburg':'Szentpétervár','saint petersburg':'Szentpétervár','moskva':'Moszkva','moscow':'Moszkva',
+    'kobenhavn':'Koppenhága','k\u00f8benhavn':'Koppenhága','copenhagen':'Koppenhága',
+    'bruxelles':'Brüsszel','brussel':'Brüsszel','brussels':'Brüsszel','den haag':'Hága','the hague':'Hága',
+    'luxembourg':'Luxemburg','paris':'Párizs','lisboa':'Lisszabon','lisbon':'Lisszabon',
+    'geneve':'Genf','geneva':'Genf','basel':'Bázel'
+  };
+  function kulcs(s) {
+    return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  }
+  // "Cég, Város" (körjárat) esetén csak a vessző utáni városrészt fordítjuk.
+  window.srtVarosHu = function (nev) {
+    if (nev == null) return nev;
+    var s = String(nev);
+    var i = s.lastIndexOf(', ');
+    if (i >= 0) return s.slice(0, i + 2) + window.srtVarosHu(s.slice(i + 2));
+    var t = T[kulcs(s)];
+    return t || s;
+  };
+})();
+
 // Többmegállós (MultiDrop) fuvar kiírása: A → B → C, az utolsó elem a következő lerakó.
 window.srtMultiUtvonal = function (e, esc) {
   if (!e || !e.honnan || !e.hova) return '-';
+  var _vh = window.srtVarosHu, esc0 = esc;
+  esc = function (v) { return esc0(_vh(v)); };
   if (e.multiStops >= 2 || (Array.isArray(e.megallok) && e.megallok.length > 2)) {
     var meg = Array.isArray(e.megallok) && e.megallok.length ? e.megallok : [e.honnan, e.hova];
     var m = meg.map(function (v) { return esc(v); });
@@ -4964,7 +5010,7 @@ window.srtMultiUtvonal = function (e, esc) {
                     <span style="color:var(--text);font-weight:600;min-width:120px;">${pdEsc(sz.sofor || 'Ismeretlen')}</span>
                     <span style="color:var(--text);opacity:.85;">${pdEsc(sz.rakomany || '—')}</span>
                     <span style="color:var(--muted);margin-left:auto;white-space:nowrap;">
-                      ${pdFlag(sz.honnan)}${pdEsc(sz.honnan || '?')} → ${pdFlag(sz.hova)}${pdEsc(sz.hova || '?')}
+                      ${pdFlag(sz.honnan)}${pdEsc(window.srtVarosHu(sz.honnan || '?'))} → ${pdFlag(sz.hova)}${pdEsc(window.srtVarosHu(sz.hova || '?'))}
                     </span>
                     ${typeof sz.km === 'number' ? `<span style="color:var(--text);white-space:nowrap;">${pdFormatMoney(sz.km)} km</span>` : ''}
                   </div>
@@ -6082,8 +6128,8 @@ videokGrid.innerHTML = osszesVideo.map((v, i) => `
         var rowBg = i % 2 === 0 ? '' : 'background:rgba(255,255,255,0.015);';
         var num = i + 1;
         var isBuszFuvar = j.gameType === 'bus' || (String(j.aru || '').toLowerCase().includes('passenger'));
-        var honnan = (j.honnan && j.honnan !== 'Ismeretlen') ? j.honnan : (isBuszFuvar ? '🚌 Buszállomás' : '?');
-        var hova = (j.hova && j.hova !== 'Ismeretlen') ? j.hova : (isBuszFuvar ? '🚌 Buszállomás' : '?');
+        var honnan = (j.honnan && j.honnan !== 'Ismeretlen') ? window.srtVarosHu(j.honnan) : (isBuszFuvar ? '🚌 Buszállomás' : '?');
+        var hova = (j.hova && j.hova !== 'Ismeretlen') ? window.srtVarosHu(j.hova) : (isBuszFuvar ? '🚌 Buszállomás' : '?');
         var aru = j.aru || '-';
         var kamion = srtJobTruckName(j);
         var fuvarTipusLabel = '-';
@@ -6207,7 +6253,7 @@ videokGrid.innerHTML = osszesVideo.map((v, i) => `
         arr.forEach(j => { const v = Number(fn(j)); if (!isNaN(v) && v > bv) { bv = v; best = j; } });
         return best && bv > 0 ? { j: best, v: bv } : null;
       }
-      function route(j) { return `${j.honnan || '?'} → ${j.hova || '?'}`; }
+      function route(j) { return `${window.srtVarosHu(j.honnan || '?')} → ${window.srtVarosHu(j.hova || '?')}`; }
       function tipusNev(j) {
         switch (j.fuvarTipus) {
           case 'freight_market': case 'cargo_market': return '📋 Piaci (Freight Market)';
@@ -6246,8 +6292,8 @@ videokGrid.innerHTML = osszesVideo.map((v, i) => `
         const atlagMax = sebesek.length ? Math.round(sebesek.reduce((s, j) => s + Number(j.maxSebesseg), 0) / sebesek.length) : null;
         const versenyN = jobs.filter(j => (j.sebessegTipus || j.sebességTípus) === 'verseny' || Number(j.maxSebesseg) > 100).length;
 
-        const topHova = top(jobs, j => j.hova, 8);
-        const topHonnan = top(jobs, j => j.honnan, 8);
+        const topHova = top(jobs, j => j.hova && window.srtVarosHu(j.hova), 8);
+        const topHonnan = top(jobs, j => j.honnan && window.srtVarosHu(j.honnan), 8);
         const topKamion = top(jobs, srtJobTruckName, 6);
         const topAru = top(jobs, j => j.aru, 6);
         const tipusok = top(jobs, tipusNev, 6);
@@ -7637,8 +7683,8 @@ videokGrid.innerHTML = osszesVideo.map((v, i) => `
         var rowBg = i % 2 === 0 ? '' : 'background:rgba(255,255,255,0.015);';
         var num = i + 1;
         var isBuszFuvar = j.gameType === 'bus' || (String(j.aru || '').toLowerCase().includes('passenger'));
-        var honnan = (j.honnan && j.honnan !== 'Ismeretlen') ? j.honnan : (isBuszFuvar ? '🚌 Buszállomás' : '?');
-        var hova = (j.hova && j.hova !== 'Ismeretlen') ? j.hova : (isBuszFuvar ? '🚌 Buszállomás' : '?');
+        var honnan = (j.honnan && j.honnan !== 'Ismeretlen') ? window.srtVarosHu(j.honnan) : (isBuszFuvar ? '🚌 Buszállomás' : '?');
+        var hova = (j.hova && j.hova !== 'Ismeretlen') ? window.srtVarosHu(j.hova) : (isBuszFuvar ? '🚌 Buszállomás' : '?');
         var aru = j.aru || '-';
         var kamion = srtJobTruckName(j);
         var fuvarTipusLabel = '-';
@@ -9440,8 +9486,8 @@ onValue(ref(db, 'flottaValos'), (snapshot) => {
               return `
                 <tr style="border-bottom:1px solid rgba(255,255,255,0.06);">
                   <td style="padding:7px 10px;color:#fff;font-weight:600;white-space:nowrap;">${escFuvar(e.truckyNev || 'Sofőr')}</td>
-                  <td style="padding:7px 10px;color:var(--text);">${escFuvar(e.honnan || '?')}${(e.multiStops >= 2 || (Array.isArray(e.megallok) && e.megallok.length > 2)) ? `<div style="font-size:11px;color:var(--muted);">🔁 ${escFuvar(String(e.szakasz || 1))}${e.multiStops >= 2 ? '/' + escFuvar(String(e.multiStops)) : ''}. szakasz${Array.isArray(e.megallok) && e.megallok.length > 2 ? ' · ' + e.megallok.map(escFuvar).join(' → ') : ''}</div>` : ''}</td>
-                  <td style="padding:7px 10px;color:var(--text);">${escFuvar(e.hova || '?')}${(e.multiStops >= 2 || (Array.isArray(e.megallok) && e.megallok.length > 2)) ? '<div style="font-size:11px;color:var(--muted);">következő lerakó</div>' : ''}</td>
+                  <td style="padding:7px 10px;color:var(--text);">${escFuvar(window.srtVarosHu(e.honnan || '?'))}${(e.multiStops >= 2 || (Array.isArray(e.megallok) && e.megallok.length > 2)) ? `<div style="font-size:11px;color:var(--muted);">🔁 ${escFuvar(String(e.szakasz || 1))}${e.multiStops >= 2 ? '/' + escFuvar(String(e.multiStops)) : ''}. szakasz${Array.isArray(e.megallok) && e.megallok.length > 2 ? ' · ' + e.megallok.map(m => escFuvar(window.srtVarosHu(m))).join(' → ') : ''}</div>` : ''}</td>
+                  <td style="padding:7px 10px;color:var(--text);">${escFuvar(window.srtVarosHu(e.hova || '?'))}${(e.multiStops >= 2 || (Array.isArray(e.megallok) && e.megallok.length > 2)) ? '<div style="font-size:11px;color:var(--muted);">következő lerakó</div>' : ''}</td>
                   <td style="padding:7px 10px;color:var(--muted);white-space:nowrap;">${distance}</td>
                   <td style="padding:7px 10px;color:var(--muted);white-space:nowrap;">${tonna}</td>
                   <td style="padding:7px 10px;color:var(--muted);">${escFuvar(game)}</td>
@@ -11099,8 +11145,8 @@ onValue(ref(db, 'flottaValos'), (snapshot) => {
           ${sorok.map(s => `
             <tr style="border-bottom:1px solid rgba(255,255,255,0.06);">
               <td style="padding:7px 10px;color:#fff;font-weight:600;white-space:nowrap;">${esc(s.nev)}</td>
-              <td style="padding:7px 10px;color:var(--text);">${esc(s.honnan)}</td>
-              <td style="padding:7px 10px;color:var(--text);">${esc(s.hova)}</td>
+              <td style="padding:7px 10px;color:var(--text);">${esc(window.srtVarosHu(s.honnan))}</td>
+              <td style="padding:7px 10px;color:var(--text);">${esc(window.srtVarosHu(s.hova))}</td>
               <td style="padding:7px 10px;color:var(--text);">${esc(s.aru)}</td>
               <td style="padding:7px 10px;color:var(--muted);white-space:nowrap;">${s.tonna != null && s.tonna !== '' ? esc(s.tonna) + ' t' : '-'}</td>
               <td style="padding:7px 10px;color:var(--muted);white-space:nowrap;">${s.km != null && s.km !== '' && !isNaN(Number(s.km)) ? Math.round(Number(s.km)).toLocaleString('hu-HU') + ' km' : '-'}</td>
@@ -11807,7 +11853,7 @@ function openJobInfo(game, driverName, index, datum) {
     let truck = j.kamion || '-';
     let jobType = j.fuvarTipus || j.piacTipus || '-';
     let fine = j.büntFt > 0 ? '⚠️ ' + srtFt(j.büntFt) : '0 Ft';
-    let route = srtEsc((j.honnan || '?') + ' → ' + (j.hova || '?'));
+    let route = srtEsc(window.srtVarosHu(j.honnan || '?') + ' → ' + window.srtVarosHu(j.hova || '?'));
     let cargo = srtEsc(srtCargoHu(j.aru));
 
     let html = '';
@@ -11896,7 +11942,7 @@ function openJobInfo(game, driverName, index, datum) {
       }
       // Útvonal megállók: ha van busMegallok tömb, kiírjuk nyíllal elválasztva
       if (Array.isArray(j.busMegallok) && j.busMegallok.length > 1) {
-        var megallokSzoveg = j.busMegallok.map(function(m) { return srtEsc(m); }).join(' → ');
+        var megallokSzoveg = j.busMegallok.map(function(m) { return srtEsc(window.srtVarosHu(m)); }).join(' → ');
         html += '<div style="grid-column:1/-1;">' + srtCard('Útvonal megállói', megallokSzoveg, true) + '</div>';
       }
       if (j.busErkTervezett != null || j.busErkTenyleges != null) {
@@ -11918,15 +11964,15 @@ function openJobInfo(game, driverName, index, datum) {
       var korjMeg = Array.isArray(j.korjaratMegallok) ? j.korjaratMegallok : [];
       if (korjLista.length || korjMeg.length > 1) {
         html += '<div style="grid-column:1/-1;border-top:1px solid rgba(255,255,255,0.1);margin:8px 0 4px;padding-top:8px;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#60a5fa;">🔁 Körfuvar lerakói</div>';
-        html += srtCard('Berakodás', srtEsc(j.honnan || '-'));
+        html += srtCard('Berakodás', srtEsc(window.srtVarosHu(j.honnan || '-')));
         if (korjLista.length) {
           var sorok = korjLista.map(function (l, i) {
             var t = (typeof l.tonna === 'number' && l.tonna > 0) ? ' · ' + String(l.tonna).replace('.', ',') + ' t' : '';
-            return '<b>' + (i + 1) + '.</b> ' + srtEsc(l.ceg || '-') + ' — ' + srtEsc(l.aru || 'ismeretlen áru') + srtEsc(t);
+            return '<b>' + (i + 1) + '.</b> ' + srtEsc(window.srtVarosHu(l.ceg || '-')) + ' — ' + srtEsc(l.aru || 'ismeretlen áru') + srtEsc(t);
           }).join('<br>');
           html += '<div style="grid-column:1/-1;">' + srtCard('Lerakók (' + korjLista.length + ')', sorok, true) + '</div>';
         } else {
-          html += '<div style="grid-column:1/-1;">' + srtCard('Útvonal cégei', korjMeg.map(function (m) { return srtEsc(m); }).join(' → '), true) + '</div>';
+          html += '<div style="grid-column:1/-1;">' + srtCard('Útvonal cégei', korjMeg.map(function (m) { return srtEsc(window.srtVarosHu(m)); }).join(' → '), true) + '</div>';
         }
       }
     }
@@ -11953,7 +11999,9 @@ function openJobInfo(game, driverName, index, datum) {
     // nevében, az "Útvonal visszajátszása" mindig üresen tért vissza,
     // annak ellenére, hogy a route adatok ténylegesen ott vannak a
     // Firebase-ben — csak rossz kulcs alatt kereste őket a lejátszó.
-    const driverKulcs = (driverName || '')
+    // Ékezetes betűk ékezet nélkülire (á→a, ő→o …) — ugyanaz, mint a bot truckyEsemenyKulcs().
+    const driverKulcs = String(driverName || '')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
       .toLowerCase()
       .replace(/[.#$/\[\]\s]/g, '_')
       .replace(/[^a-z0-9_]/g, '') || 'ismeretlen';
@@ -13616,8 +13664,8 @@ async function openRoutePlayback(driverKulcs, game, jobTimestamp, fallbackFrom, 
     const valodiPontokSzama = Object.keys(routeData).filter(k => k !== '_meta').length;
 
     if (meta.skipped && valodiPontokSzama < 2) {
-      const fromS = meta.from || fallbackFrom || '?';
-      const toS   = meta.to   || fallbackTo   || '?';
+      const fromS = window.srtVarosHu(meta.from || fallbackFrom || '?');
+      const toS   = window.srtVarosHu(meta.to   || fallbackTo   || '?');
       const limitS = tulsebessegLimit((meta.game || routeGame || '').toLowerCase() === 'ats' ? 'ats' : 'ets2', meta.cargo || fallbackCargo);
       // A route-pont meta max sebessége (a DLL méréséből). Ez 0 lehet, ha a
       // launcher a fuvar alatt 0 km-t mért (rövid/belvárosi fuvar, vagy a
@@ -13657,8 +13705,8 @@ async function openRoutePlayback(driverKulcs, game, jobTimestamp, fallbackFrom, 
     pts.sort((a, b) => a.idx - b.idx);
     routePoints = pts;
 
-    const from = meta.from || fallbackFrom || '?';
-    const to   = meta.to   || fallbackTo   || '?';
+    const from = window.srtVarosHu(meta.from || fallbackFrom || '?');
+    const to   = window.srtVarosHu(meta.to   || fallbackTo   || '?');
     const cargo = meta.cargo ? ` · ${meta.cargo}` : (fallbackCargo ? ` · ${fallbackCargo}` : '');
     document.getElementById('route-playback-title').textContent = `${from} → ${to}${cargo}`;
     document.getElementById('route-progress-label').textContent = `0 / ${routePoints.length} pont`;
@@ -14817,7 +14865,7 @@ async function refreshLiveDrivers() {
       const fuelDisplay = (fuel > 0) ? fuelTxt : '—';
       const fuelRangeDisplay = (d.truck && d.truck.fuelRange > 0) ? Math.round(d.truck.fuelRange) + ' km' : '—';
       const cargo = d.job && d.job.cargo ? d.job.cargo : '—';
-      const dest = d.job && d.job.to ? d.job.to : '—';
+      const dest = d.job && d.job.to ? window.srtVarosHu(d.job.to) : '—';
       const navDist = d.navigation ? (d.navigation.distanceKm || 0).toFixed(1) + ' km' : '—';
       const truckName = d.truck ? `${d.truck.brand || ''} ${d.truck.name || ''}`.trim() : '—';
       const maxWear = d.truck && d.truck.wear
