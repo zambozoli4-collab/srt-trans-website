@@ -4025,6 +4025,7 @@ window.srtMultiUtvonal = function (e, esc) {
                 <button class="jatek-szuro-btn" data-szuro="ats" onclick="valtJatekSzuro('ats')" style="padding:8px 16px;border-radius:8px;background:var(--surface);border:1px solid var(--border);color:var(--muted);font-size:13px;font-weight:700;cursor:pointer;">🚚 ATS</button>
                 <button class="jatek-szuro-btn" data-szuro="bus" onclick="valtJatekSzuro('bus')" style="padding:8px 16px;border-radius:8px;background:var(--surface);border:1px solid var(--border);color:var(--muted);font-size:13px;font-weight:700;cursor:pointer;">🚌 Busz</button>
                 <button class="jatek-szuro-btn" data-szuro="haulmp" onclick="valtJatekSzuro('haulmp')" style="padding:8px 16px;border-radius:8px;background:var(--surface);border:1px solid var(--border);color:var(--muted);font-size:13px;font-weight:700;cursor:pointer;">🔁 Haul MP körfuvar</button>
+                <button class="jatek-szuro-btn" data-szuro="loadanything" onclick="valtJatekSzuro('loadanything')" style="padding:8px 16px;border-radius:8px;background:var(--surface);border:1px solid var(--border);color:var(--muted);font-size:13px;font-weight:700;cursor:pointer;">🏗️ Load Anything</button>
               </div>
               <div style="display:flex; align-items:center; gap:10px;">
                 <button onclick="lepHonap(-1)" style="width:32px;height:32px;border-radius:8px;background:var(--surface);border:1px solid var(--border);color:#fff;cursor:pointer;font-size:14px;">◀</button>
@@ -5960,7 +5961,7 @@ videokGrid.innerHTML = osszesVideo.map((v, i) => `
     }
 
     // A kiválasztott fül (ETS2 / ATS / Busz / Haul MP körfuvar / Összes) frissítés után is megmarad.
-    const JATEK_SZUROK = ['osszes', 'ets2', 'ats', 'bus', 'haulmp'];
+    const JATEK_SZUROK = ['osszes', 'ets2', 'ats', 'bus', 'haulmp', 'loadanything'];
     let aktivJatekSzuro = 'ets2';
     try {
       const mentettSzuro = localStorage.getItem('srt_jatek_szuro');
@@ -6015,6 +6016,11 @@ videokGrid.innerHTML = osszesVideo.map((v, i) => `
     // HaulMP körfuvar: a rakomány "Körjárat" vagy "Körjárat · <rakomány>".
     function srtJobIsHaulmp(j) {
       return !!(j && String(j.aru || '').trim().toLowerCase().startsWith('körjárat'));
+    }
+
+    // LoadAnything mod saját fuvarja (a launcher/DLL jelöli: fuvarForras).
+    function srtJobIsLoadAnything(j) {
+      return !!(j && j.fuvarForras === 'loadanything');
     }
 
     // A "Járművek" listából (és bárhonnan máshonnan) egy sofőr nevére kattintva
@@ -6074,12 +6080,15 @@ videokGrid.innerHTML = osszesVideo.map((v, i) => `
       // HaulMP körfuvar: a launcher a rakományt "Körjárat" / "Körjárat · <rakomány>"
       // alakban küldi (a szerver ETS2-fuvarként menti) — saját fülre kerül.
       const haulmpHonap = honapSzurve.filter(j => srtJobIsHaulmp(j));
-      const ets2Honap = honapSzurve.filter(j => !srtJobIsATS(j) && !srtJobIsBus(j) && !srtJobIsHaulmp(j));
-      const atsHonap = honapSzurve.filter(j => srtJobIsATS(j));
+      // LoadAnything: a mod saját fuvarjai külön fülön.
+      const laHonap = honapSzurve.filter(j => srtJobIsLoadAnything(j) && !srtJobIsHaulmp(j));
+      const ets2Honap = honapSzurve.filter(j => !srtJobIsATS(j) && !srtJobIsBus(j) && !srtJobIsHaulmp(j) && !srtJobIsLoadAnything(j));
+      const atsHonap = honapSzurve.filter(j => srtJobIsATS(j) && !srtJobIsLoadAnything(j));
       let tablaFuvarok = aktivJatekSzuro === 'ets2' ? ets2Honap
                        : aktivJatekSzuro === 'ats' ? atsHonap
                        : aktivJatekSzuro === 'bus' ? buszHonap
                        : aktivJatekSzuro === 'haulmp' ? haulmpHonap
+                       : aktivJatekSzuro === 'loadanything' ? laHonap
                        : honapSzurve;
 
       window.__aktivFuvarLista = tablaFuvarok;
@@ -6111,6 +6120,7 @@ videokGrid.innerHTML = osszesVideo.map((v, i) => `
         if (aktivJatekSzuro === 'osszes' || aktivJatekSzuro === 'ats') panelHtml += osszegzesPanel('ATS', atsHonap);
         if (aktivJatekSzuro === 'osszes' || aktivJatekSzuro === 'bus') panelHtml += osszegzesPanel('🚌 Busz', buszHonap);
         if (aktivJatekSzuro === 'osszes' || aktivJatekSzuro === 'haulmp') panelHtml += osszegzesPanel('🔁 Haul MP körfuvar', haulmpHonap);
+        if (aktivJatekSzuro === 'osszes' || aktivJatekSzuro === 'loadanything') panelHtml += osszegzesPanel('🏗️ Load Anything', laHonap);
         wrap.innerHTML = panelHtml;
       }
 
