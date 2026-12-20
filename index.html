@@ -10493,7 +10493,7 @@ onValue(ref(db, 'flottaValos'), (snapshot) => {
               <button id="jelentkezo-szerkeszt-btn-${r.uid}" onclick="szerkesztJelentkezoNeveket('${r.uid}')" style="flex:1;padding:8px;background:rgba(59,130,246,0.15);color:#60a5fa;border:1px solid rgba(59,130,246,0.3);border-radius:8px;cursor:pointer;font-weight:700;font-size:12px;">✏️ Adatok szerkesztése</button>
               ${r.statusz === 'tiltva'
                 ? `<button onclick="feloldJelentkezoTiltast('${r.uid}')" style="flex:1;padding:8px;background:rgba(34,197,94,0.15);color:#4ade80;border:1px solid rgba(34,197,94,0.3);border-radius:8px;cursor:pointer;font-weight:700;font-size:12px;">♻️ Tiltás feloldása</button>`
-                : (isFullAdminUser() ? `<button onclick="tiltJelentkezot('${r.uid}')" style="flex:1;padding:8px;background:rgba(127,29,29,0.3);color:#fca5a5;border:1px solid rgba(239,68,68,0.35);border-radius:8px;cursor:pointer;font-weight:700;font-size:12px;">🚫 Tiltás</button>` : '')}
+                : ((isFullAdminUser() || isDeputyUser()) ? `<button onclick="tiltJelentkezot('${r.uid}')" style="flex:1;padding:8px;background:rgba(127,29,29,0.3);color:#fca5a5;border:1px solid rgba(239,68,68,0.35);border-radius:8px;cursor:pointer;font-weight:700;font-size:12px;">🚫 Tiltás</button>` : '')}
             </div>
             ${r.statusz === 'tiltva' ? `<div style="margin-top:10px;font-size:12.5px;color:#fca5a5;background:rgba(127,29,29,0.2);border:1px solid rgba(239,68,68,0.25);border-radius:8px;padding:8px 10px;line-height:1.6;">🚫 Letiltva${r.tiltva && r.tiltva.ido ? ' · ' + formazDatum(r.tiltva.ido) : ''}${r.tiltva && r.tiltva.ipIs ? ' · IP-cím is' : ''}${r.tiltva && r.tiltva.indok ? '<br>Ok: ' + String(r.tiltva.indok).replace(/</g,'&lt;') : ''}</div>` : ''}
             ${r.statusz === 'fuggoben' ? `
@@ -10583,7 +10583,7 @@ onValue(ref(db, 'flottaValos'), (snapshot) => {
     };
 
     window.tiltJelentkezot = async function(uid) {
-      if (!isFullAdminUser()) { alert('Csak főadmin tilthat le felhasználót.'); return; }
+      if (!(isFullAdminUser() || isDeputyUser())) { alert('Csak admin vagy helyettes tilthat le felhasználót.'); return; }
       if (!confirm('Biztosan letiltod?\n\nA fiók, az email cím és a megadott nevek (név, Discord, Trucky, SRT-Trans) sem regisztrálhatnak újra.')) return;
       const indok = prompt('Tiltás oka (opcionális, csak az adminok látják):');
       if (indok === null) return;
@@ -10603,7 +10603,7 @@ onValue(ref(db, 'flottaValos'), (snapshot) => {
     };
 
     window.feloldJelentkezoTiltast = async function(uid) {
-      if (!isFullAdminUser()) { alert('Csak főadmin oldhatja fel a tiltást.'); return; }
+      if (!(isFullAdminUser() || isDeputyUser())) { alert('Csak admin vagy helyettes oldhatja fel a tiltást.'); return; }
       if (!confirm('Feloldod a tiltást? (A fiók, az email, a nevek és az IP tiltása is megszűnik.)')) return;
       try {
         const token = await currentUser.getIdToken(true);
