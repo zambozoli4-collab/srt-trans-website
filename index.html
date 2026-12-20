@@ -9944,6 +9944,7 @@ onValue(ref(db, 'flottaValos'), (snapshot) => {
         'auth/wrong-password': 'Hibás jelszó.',
         'auth/invalid-credential': 'Hibás email vagy jelszó.',
         'auth/too-many-requests': 'Túl sok próbálkozás, várj egy kicsit.',
+        'auth/user-disabled': 'Ez a fiók le van tiltva. Ha tévedésnek tartod, keress meg egy admint Discordon.',
       };
       return terkep[kod] || 'Hiba történt. Próbáld újra.';
     }
@@ -10005,6 +10006,21 @@ onValue(ref(db, 'flottaValos'), (snapshot) => {
       submitBtn.textContent = 'Feldolgozás...';
 
       try {
+        // TILTÁS-ELLENŐRZÉS (email / név / IP) a szerveren, még a fiók létrehozása előtt.
+        // Ha a bot nem elérhető, nem blokkoljuk a regisztrációt (a létrehozás utáni ellenőrzés még fogja).
+        try {
+          const ellRes = await fetch('https://bot.srt-trans.hu/regisztracio-ellenorzes', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, nev, discordNev, truckyNev, srtNev })
+          });
+          const ellAdat = await ellRes.json().catch(() => ({}));
+          if (ellRes.status === 403 && ellAdat.tiltva) {
+            errEl.textContent = '❌ A regisztráció ezekkel az adatokkal nem lehetséges. Ha tévedésnek tartod, keress meg egy admint Discordon.';
+            return;
+          }
+        } catch (ellErr) { console.warn('Tiltás-ellenőrzés nem elérhető:', ellErr); }
+
         const marIsmert = await marIsmertSoforE(truckyNev || srtNev);
         const cred = await createUserWithEmailAndPassword(auth, email, jelszo);
         await updateProfile(cred.user, { displayName: nev });
@@ -10035,6 +10051,21 @@ onValue(ref(db, 'flottaValos'), (snapshot) => {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(regisztracio)
         });
+
+        // IP rögzítése + tiltás újraellenőrzése a fiók létrehozása után (a bot látja a valódi IP-t).
+        try {
+          const rogzRes = await fetch('https://bot.srt-trans.hu/regisztracio-rogzites', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ idToken: regSignupToken })
+          });
+          const rogzAdat = await rogzRes.json().catch(() => ({}));
+          if (rogzRes.status === 403 && rogzAdat.tiltva) {
+            try { await signOut(auth); } catch (_) {}
+            errEl.textContent = '❌ A regisztráció ezekkel az adatokkal nem lehetséges. Ha tévedésnek tartod, keress meg egy admint Discordon.';
+            return;
+          }
+        } catch (rogzErr) { console.warn('IP-rögzítés sikertelen:', rogzErr); }
 
         // Szólunk a botnak is, hogy DM-ben és emailben értesítse az adminokat
         // az új jelentkezésről — ha ez a hívás bármiért elhasal, a regisztráció
@@ -10344,6 +10375,7 @@ onValue(ref(db, 'flottaValos'), (snapshot) => {
     function statuszBadge(statusz) {
       if (statusz === 'jovahagyva') return '<span style="font-size:12px;background:rgba(34,197,94,0.15);color:#4ade80;padding:3px 10px;border-radius:999px;font-weight:700;">✅ Jóváhagyva</span>';
       if (statusz === 'elutasitva') return '<span style="font-size:12px;background:rgba(239,68,68,0.15);color:#f87171;padding:3px 10px;border-radius:999px;font-weight:700;">❌ Elutasítva</span>';
+      if (statusz === 'tiltva') return '<span style="font-size:12px;background:rgba(127,29,29,0.35);color:#fca5a5;padding:3px 10px;border-radius:999px;font-weight:700;">🚫 Tiltva</span>';
       return '<span style="font-size:12px;background:rgba(245,158,11,0.15);color:#f59e0b;padding:3px 10px;border-radius:999px;font-weight:700;">⏳ Függőben</span>';
     }
 
@@ -10459,7 +10491,11 @@ onValue(ref(db, 'flottaValos'), (snapshot) => {
             ${r.egyeb ? `<div style="font-size:13.5px;color:var(--text);line-height:1.7;margin-top:10px;padding:10px 12px;background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:8px;">${r.egyeb.replace(/</g,'&lt;')}</div>` : ''}
             <div style="display:flex;gap:8px;margin-top:10px;">
               <button id="jelentkezo-szerkeszt-btn-${r.uid}" onclick="szerkesztJelentkezoNeveket('${r.uid}')" style="flex:1;padding:8px;background:rgba(59,130,246,0.15);color:#60a5fa;border:1px solid rgba(59,130,246,0.3);border-radius:8px;cursor:pointer;font-weight:700;font-size:12px;">✏️ Adatok szerkesztése</button>
+              ${r.statusz === 'tiltva'
+                ? `<button onclick="feloldJelentkezoTiltast('${r.uid}')" style="flex:1;padding:8px;background:rgba(34,197,94,0.15);color:#4ade80;border:1px solid rgba(34,197,94,0.3);border-radius:8px;cursor:pointer;font-weight:700;font-size:12px;">♻️ Tiltás feloldása</button>`
+                : (isFullAdminUser() ? `<button onclick="tiltJelentkezot('${r.uid}')" style="flex:1;padding:8px;background:rgba(127,29,29,0.3);color:#fca5a5;border:1px solid rgba(239,68,68,0.35);border-radius:8px;cursor:pointer;font-weight:700;font-size:12px;">🚫 Tiltás</button>` : '')}
             </div>
+            ${r.statusz === 'tiltva' ? `<div style="margin-top:10px;font-size:12.5px;color:#fca5a5;background:rgba(127,29,29,0.2);border:1px solid rgba(239,68,68,0.25);border-radius:8px;padding:8px 10px;line-height:1.6;">🚫 Letiltva${r.tiltva && r.tiltva.ido ? ' · ' + formazDatum(r.tiltva.ido) : ''}${r.tiltva && r.tiltva.ipIs ? ' · IP-cím is' : ''}${r.tiltva && r.tiltva.indok ? '<br>Ok: ' + String(r.tiltva.indok).replace(/</g,'&lt;') : ''}</div>` : ''}
             ${r.statusz === 'fuggoben' ? `
             <div style="display:flex;gap:8px;margin-top:10px;">
               <button onclick="jovahagyRegisztraciot('${r.uid}')" style="flex:1;padding:8px;background:rgba(34,197,94,0.15);color:#4ade80;border:1px solid rgba(34,197,94,0.3);border-radius:8px;cursor:pointer;font-weight:700;font-size:12px;">✅ Jóváhagyás</button>
@@ -10544,6 +10580,42 @@ onValue(ref(db, 'flottaValos'), (snapshot) => {
       } catch (e) {
         if (statuszEl) { statuszEl.textContent = '❌ Hiba: ' + e.message; statuszEl.style.color = '#f87171'; }
       }
+    };
+
+    window.tiltJelentkezot = async function(uid) {
+      if (!isFullAdminUser()) { alert('Csak főadmin tilthat le felhasználót.'); return; }
+      if (!confirm('Biztosan letiltod?\n\nA fiók, az email cím és a megadott nevek (név, Discord, Trucky, SRT-Trans) sem regisztrálhatnak újra.')) return;
+      const indok = prompt('Tiltás oka (opcionális, csak az adminok látják):');
+      if (indok === null) return;
+      const ipIs = confirm('Az IP-cím alapján is tiltod?\n\nOK = igen, erről az IP-címről sem lehet újra regisztrálni\nMégse = nem, csak a fiók, az email és a nevek\n\n(Figyelem: közös / mobilnet IP-nél ártatlanokat is érinthet.)');
+      try {
+        const token = await currentUser.getIdToken(true);
+        const res = await fetch('https://bot.srt-trans.hu/tiltas', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ idToken: token, uid, indok, ipIs })
+        });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(d.error || 'A tiltás sikertelen');
+        if (ipIs && d.ipNincs) alert('A felhasználó le lett tiltva, de az IP-címét nem lehetett letiltani: ehhez a régi regisztrációhoz nincs rögzített IP.');
+        window.toltiJelentkezoket();
+      } catch (e) { alert('❌ ' + e.message); }
+    };
+
+    window.feloldJelentkezoTiltast = async function(uid) {
+      if (!isFullAdminUser()) { alert('Csak főadmin oldhatja fel a tiltást.'); return; }
+      if (!confirm('Feloldod a tiltást? (A fiók, az email, a nevek és az IP tiltása is megszűnik.)')) return;
+      try {
+        const token = await currentUser.getIdToken(true);
+        const res = await fetch('https://bot.srt-trans.hu/tiltas-feloldas', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ idToken: token, uid })
+        });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(d.error || 'A feloldás sikertelen');
+        window.toltiJelentkezoket();
+      } catch (e) { alert('❌ ' + e.message); }
     };
 
     window.toltiTagokListajat = async function() {
