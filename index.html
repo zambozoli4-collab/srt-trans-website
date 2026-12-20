@@ -10582,29 +10582,132 @@ onValue(ref(db, 'flottaValos'), (snapshot) => {
       }
     };
 
+    // Saját döntés-ablak: zöld pipa = igen, piros X = nem (a böngésző confirm/prompt helyett)
+    window.srtDontes = function(opt) {
+      return new Promise(resolve => {
+        const hatter = document.createElement('div');
+        hatter.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:100000;display:flex;align-items:center;justify-content:center;padding:16px;';
+        const doboz = document.createElement('div');
+        doboz.style.cssText = 'background:var(--card,#0f1b3d);color:var(--text,#fff);border:1px solid var(--border,#334);border-radius:14px;padding:22px;max-width:440px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,0.5);';
+        const cim = document.createElement('div');
+        cim.style.cssText = 'font-size:18px;font-weight:800;margin-bottom:10px;';
+        cim.textContent = opt.cim || '';
+        const szoveg = document.createElement('div');
+        szoveg.style.cssText = 'font-size:14px;line-height:1.6;white-space:pre-line;margin-bottom:16px;';
+        szoveg.textContent = opt.szoveg || '';
+        doboz.append(cim, szoveg);
+        let input = null;
+        if (opt.bevitel) {
+          input = document.createElement('input');
+          input.placeholder = opt.placeholder || '';
+          input.maxLength = 300;
+          input.style.cssText = 'width:100%;box-sizing:border-box;padding:10px 12px;margin-bottom:16px;background:rgba(255,255,255,0.06);border:1px solid var(--border,#334);border-radius:8px;color:var(--text,#fff);font-size:14px;';
+          doboz.append(input);
+        }
+        const sor = document.createElement('div');
+        sor.style.cssText = 'display:flex;gap:10px;';
+        const gomb = (jel, felirat, szin, hatterSzin) => {
+          const g = document.createElement('button');
+          g.type = 'button';
+          g.textContent = `${jel} ${felirat}`;
+          g.style.cssText = `flex:1;padding:12px;font-size:15px;font-weight:800;border-radius:10px;cursor:pointer;color:${szin};background:${hatterSzin};border:1px solid ${szin};`;
+          return g;
+        };
+        const igen = gomb('✅', opt.igenFelirat || 'Igen', '#4ade80', 'rgba(34,197,94,0.15)');
+        const nem = gomb('❌', opt.nemFelirat || 'Nem', '#f87171', 'rgba(239,68,68,0.15)');
+        sor.append(igen, nem);
+        doboz.append(sor);
+        hatter.append(doboz);
+        const zar = (v) => {
+          document.removeEventListener('keydown', billentyu, true);
+          hatter.remove();
+          resolve({ igen: v, szoveg: input ? input.value.trim() : '' });
+        };
+        const billentyu = (e) => {
+          if (e.key === 'Escape') { e.preventDefault(); zar(false); }
+          else if (e.key === 'Enter') { e.preventDefault(); zar(true); }
+        };
+        igen.onclick = () => zar(true);
+        nem.onclick = () => zar(false);
+        hatter.addEventListener('mousedown', (e) => { if (e.target === hatter) zar(false); });
+        document.addEventListener('keydown', billentyu, true);
+        document.body.append(hatter);
+        (input || nem).focus();
+      });
+    };
+
     window.tiltJelentkezot = async function(uid) {
       if (!(isFullAdminUser() || isDeputyUser())) { alert('Csak admin vagy helyettes tilthat le felhasználót.'); return; }
-      if (!confirm('Biztosan letiltod?\n\nA fiók, az email cím és a megadott nevek (név, Discord, Trucky, SRT-Trans) sem regisztrálhatnak újra.')) return;
-      const indok = prompt('Tiltás oka (opcionális, csak az adminok látják):');
-      if (indok === null) return;
-      const ipIs = confirm('Az IP-cím alapján is tiltod?\n\nOK = igen, erről az IP-címről sem lehet újra regisztrálni\nMégse = nem, csak a fiók, az email és a nevek\n\n(Figyelem: közös / mobilnet IP-nél ártatlanokat is érinthet.)');
+      const e1 = await srtDontes({
+        cim: '🚫 Felhasználó tiltása',
+        szoveg: 'Biztosan letiltod?\n\nA fiók, az email cím és a megadott nevek (név, Discord, Trucky, SRT-Trans) sem regisztrálhatnak újra.'
+      });
+      if (!e1.igen) return;
+      const e2 = await srtDontes({
+        cim: 'Tiltás oka',
+        szoveg: 'Opcionális, csak az adminok és a helyettesek látják.',
+        bevitel: true, placeholder: 'pl. szabályszegés',
+        igenFelirat: 'Tovább', nemFelirat: 'Mégse (nem tiltom)'
+      });
+      if (!e2.igen) return;
+      const indok = e2.szoveg;
+      const e3 = await srtDontes({
+        cim: 'IP-cím tiltása',
+        szoveg: 'Az IP-cím alapján is tiltod?\n\n✅ Igen: erről az IP-címről sem lehet újra regisztrálni\n❌ Nem: csak a fiók, az email és a nevek\n\n(Figyelem: közös / mobilnet IP-nél ártatlanokat is érinthet.)'
+      });
+      const ipIs = e3.igen;
       try {
         const token = await currentUser.getIdToken(true);
+        // Discord: a bot megkeresi a tagot, és TE látod, kit fog érinteni, mielőtt bármi történik
+        let discordId = null, discordMod = null;
+        try {
+          const kr = await fetch('https://bot.srt-trans.hu/tiltas-discord-keres', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ idToken: token, uid })
+          });
+          const kd = await kr.json().catch(() => ({}));
+          if (kd.found) {
+            const nev = `${kd.megjelenitett || kd.felhasznalonev} (@${kd.felhasznalonev}, ID: ${kd.id})`;
+            const e4 = await srtDontes({
+              cim: 'Discord szerver',
+              szoveg: `A Discord szerverről is kidobod?\n\nMegtalált tag: ${nev}\n\nEllenőrizd, hogy valóban ő az!`
+            });
+            if (e4.igen) {
+              discordId = kd.id;
+              const e5 = await srtDontes({
+                cim: 'Kitiltás vagy kidobás?',
+                szoveg: '✅ Ban: végleges kitiltás, nem tud visszajönni\n❌ Kick: csak kidobás, meghívóval újra csatlakozhat',
+                igenFelirat: 'Ban', nemFelirat: 'Kick'
+              });
+              discordMod = e5.igen ? 'ban' : 'kick';
+            }
+          }
+        } catch (_) { /* a Discord-lépés nem blokkolja a tiltást */ }
         const res = await fetch('https://bot.srt-trans.hu/tiltas', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ idToken: token, uid, indok, ipIs })
+          body: JSON.stringify({ idToken: token, uid, indok, ipIs, discordId, discordMod })
         });
         const d = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(d.error || 'A tiltás sikertelen');
-        if (ipIs && d.ipNincs) alert('A felhasználó le lett tiltva, de az IP-címét nem lehetett letiltani: ehhez a régi regisztrációhoz nincs rögzített IP.');
+        const uzenetek = [];
+        if (ipIs && d.ipNincs) uzenetek.push('Az IP-címét nem lehetett letiltani: ehhez a régi regisztrációhoz nincs rögzített IP.');
+        if (d.discord === 'kidobva') uzenetek.push('Discordról kidobva.');
+        else if (d.discord === 'kitiltva') uzenetek.push('Discordról kitiltva.');
+        else if (d.discord === 'nincs-a-szerveren') uzenetek.push('Discord: már nincs a szerveren.');
+        else if (String(d.discord || '').startsWith('hiba')) uzenetek.push('⚠️ A Discord művelet nem sikerült (' + d.discord + '). Kézzel kell megtenned.');
+        if (uzenetek.length) alert('A felhasználó le lett tiltva.\n\n' + uzenetek.join('\n'));
         window.toltiJelentkezoket();
       } catch (e) { alert('❌ ' + e.message); }
     };
 
     window.feloldJelentkezoTiltast = async function(uid) {
       if (!(isFullAdminUser() || isDeputyUser())) { alert('Csak admin vagy helyettes oldhatja fel a tiltást.'); return; }
-      if (!confirm('Feloldod a tiltást? (A fiók, az email, a nevek és az IP tiltása is megszűnik.)')) return;
+      const e1 = await srtDontes({
+        cim: '♻️ Tiltás feloldása',
+        szoveg: 'Feloldod a tiltást?\n\nA fiók, az email, a nevek és az IP tiltása is megszűnik (Discord-ban esetén azt is visszavonom).'
+      });
+      if (!e1.igen) return;
       try {
         const token = await currentUser.getIdToken(true);
         const res = await fetch('https://bot.srt-trans.hu/tiltas-feloldas', {
@@ -14952,6 +15055,8 @@ function getLiveFuel(t) {
   out.liters = Math.round(v);
   out.text = out.liters + ' L' + (out.cap ? ' / ' + Math.round(out.cap) + ' L' : '') +
              (out.pct !== null ? ' (' + Math.round(out.pct) + '%)' : '');
+  // Tele tank: 99% fölött "TELE TANK" (a kapacitással együtt)
+  if (out.cap && out.pct !== null && out.pct >= 99) out.text = 'TELE TANK (' + Math.round(out.cap) + ' L)';
   return out;
 }
 
