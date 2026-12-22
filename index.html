@@ -16739,6 +16739,106 @@ html.srt-winter .nav-btn .srt-ice{height:11px;background-size:40px 11px}
   schedule();
 })();
 </script>
+<style id="srt-bell-css">#srt-bell{display:none;position:fixed;right:136px;bottom:16px;z-index:9002;padding:10px 16px;border-radius:999px;border:1px solid rgba(220,245,255,.5);background:linear-gradient(180deg,#c23a3a,#6b1518);color:#fff;font:700 13px Inter,sans-serif;cursor:pointer}html.srt-winter #srt-bell{display:block}</style>
+<button type="button" id="srt-bell">🔕 Zene: ki</button>
+<script id="srt-bell-js">
+(function () {
+  var btn = document.getElementById('srt-bell'), ac = null, timer = null, step = 0;
+  // géppel előállított szánharang: nincs külön hangfájl
+  function shake(vol, t, len) {
+    [2093, 2637, 3322, 4186, 5274].forEach(function (f, i) {
+      var o = ac.createOscillator(), g = ac.createGain(), at = t + i * .012;
+      o.frequency.value = f * (1 + (Math.random() - .5) * .015);
+      g.gain.setValueAtTime(vol, at);
+      g.gain.exponentialRampToValueAtTime(.0001, at + len);
+      o.connect(g); g.connect(ac.destination); o.start(at); o.stop(at + len + .03);
+    });
+  }
+  // csengettyű: alaphang és halk felhang, lassú lecsengéssel
+  function bell(f, t, len) {
+    [[1, .07], [2.76, .018]].forEach(function (p) {
+      var o = ac.createOscillator(), g = ac.createGain();
+      o.frequency.value = f * p[0];
+      g.gain.setValueAtTime(.0001, t);
+      g.gain.exponentialRampToValueAtTime(p[1], t + .012);
+      g.gain.exponentialRampToValueAtTime(.0001, t + len + .4);
+      o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + len + .45);
+    });
+  }
+  function stop() { clearInterval(timer); timer = null; if (ac) ac.suspend(); btn.textContent = '🔕 Zene: ki'; }
+  function start() {
+    if (timer) return;
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    ac.resume();
+    // Jingle Bells refrén (J. Pierpont, 1857): [hangmagasság Hz, hossz negyedben]
+    var C = 523.25, D = 587.33, E = 659.25, F = 698.46, G = 783.99;
+    var song = [[E,1],[E,1],[E,2],[E,1],[E,1],[E,2],[E,1],[G,1],[C,1.5],[D,.5],[E,4],
+      [F,1],[F,1],[F,1.5],[F,.5],[F,1],[E,1],[E,1],[E,.5],[E,.5],[E,1],[D,1],[D,1],[E,1],[D,2],[G,2],
+      [E,1],[E,1],[E,2],[E,1],[E,1],[E,2],[E,1],[G,1],[C,1.5],[D,.5],[E,4],
+      [F,1],[F,1],[F,1.5],[F,.5],[F,1],[E,1],[E,1],[E,.5],[E,.5],[G,1],[G,1],[F,1],[D,1],[C,4]];
+    var next = ac.currentTime + .05, q = .34;
+    step = 0;
+    timer = setInterval(function () {
+      if (next < ac.currentTime) next = ac.currentTime + .05;
+      while (next < ac.currentTime + .2) {
+        var n = song[step % song.length], len = n[1] * q;
+        if (!document.hidden) {
+          bell(n[0] * 2, next, len);
+          for (var b = 0; b < n[1]; b++) shake(.006, next + b * q, .12);
+        }
+        step++; next += len + (step % song.length ? 0 : 1.5);
+      }
+    }, 50);
+    btn.textContent = '🔔 Zene: be';
+  }
+  // alapból bekapcsolva; a böngésző csak az első kattintás vagy billentyű után enged hangot
+  function wanted() { try { return localStorage.getItem('srt_zene') !== 'ki'; } catch (e) { return true; } }
+  function save(v) { try { localStorage.setItem('srt_zene', v); } catch (e) {} }
+  function winter() { return document.documentElement.classList.contains('srt-winter'); }
+  function first(e) {
+    if (e.target.closest && e.target.closest('#srt-bell, #srt-tel-btn')) return;
+    document.removeEventListener('click', first, true);
+    document.removeEventListener('keydown', first, true);
+    if (wanted() && winter()) start();
+  }
+  document.addEventListener('click', first, true);
+  document.addEventListener('keydown', first, true);
+  // megnyitáskor azonnal indul; ha a böngésző tiltja, az első érintés vagy kattintás feloldja, ablak nélkül
+  function unlock(e) {
+    if (!ac || !timer || ac.state === 'running') return;
+    if (e.target.closest && e.target.closest('#srt-bell, #srt-nomusic')) return;
+    ac.resume().then(function () { btn.textContent = '🔔 Zene: be'; });
+  }
+  ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'].forEach(function (n) { document.addEventListener(n, unlock, true); });
+  setTimeout(function () {
+    if (!wanted() || !winter()) return;
+    start();
+    setTimeout(function () {
+      if (ac.state === 'running') return;
+      btn.textContent = '▶️ Zene indítása';
+      var w = document.createElement('div');
+      w.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;gap:18px;align-items:center;justify-content:center;background:rgba(3,12,20,.88);text-align:center;padding:20px;font:700 24px Inter,sans-serif;color:#fff';
+      w.innerHTML = '<div>🎄 Kellemes ünnepeket!</div><button type="button" style="padding:15px 34px;border-radius:999px;border:1px solid #ffc99a;background:#d9481f;color:#fff;font:700 18px Inter,sans-serif;cursor:pointer">🔔 Belépés zenével</button><button type="button" id="srt-nomusic" style="border:0;background:none;color:#b9cdd2;text-decoration:underline;font:500 13px Inter,sans-serif;cursor:pointer">Belépés zene nélkül</button>';
+      w.onclick = function (e) {
+        if (e.target.id === 'srt-nomusic') { save('ki'); stop(); }
+        else { ac.resume(); btn.textContent = '🔔 Zene: be'; }
+        w.remove();
+      };
+      document.body.appendChild(w);
+    }, 400);
+  }, 300);
+  btn.textContent = wanted() ? '▶️ Zene indítása' : '🔕 Zene: ki';
+  btn.addEventListener('click', function () {
+    if (timer && ac.state !== 'running') { ac.resume(); btn.textContent = '🔔 Zene: be'; }
+    else if (timer) { save('ki'); stop(); }
+    else { save('be'); start(); }
+  });
+  new MutationObserver(function () {
+    if (timer && !winter()) stop();
+    else if (!timer && winter() && wanted() && ac) start();
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+})();
+</script>
 <!-- TÉLI MÓD vége -->
 </body>
 </html>
