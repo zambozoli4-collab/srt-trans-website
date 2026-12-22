@@ -6341,6 +6341,18 @@ videokGrid.innerHTML = osszesVideo.map((v, i) => `
       if (currentDriver) showDriverJobs(currentDriver);
     };
 
+    // Felvétel ideje: a mentett szöveg, ha nincs, a felvetelIdoMs-ből (a DLL-es
+    // fuvaroknál eddig csak ez volt meg), végső esetben a rögzítés dátuma.
+    window.srtFelvetel = function(j) {
+      if (!j) return '-';
+      if (j.felvételIdeje) return j.felvételIdeje;
+      if (j.felvetelIdoMs) {
+        const d = new Date(j.felvetelIdoMs);
+        if (!isNaN(d)) return d.toLocaleString('hu-HU', { timeZone: 'Europe/Budapest', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+      }
+      return j.datumFormazva || '-';
+    };
+
     function srtJobIsATS(j) {
       return !!(j && (j.gameType === 'ats' || j.fuvarTipus === 'ats'));
     }
@@ -6619,7 +6631,7 @@ videokGrid.innerHTML = osszesVideo.map((v, i) => `
             default: fuvarTipusLabel = '📋 ' + j.fuvarTipus;
           }
         }
-        var felvetel = j.felvételIdeje || j.datumFormazva || '-';
+        var felvetel = window.srtFelvetel ? window.srtFelvetel(j) : (j.felvételIdeje || j.datumFormazva || '-');
         var leadas = j.leadásIdeje || '-';
         var fogyasztas = j.avgFuelJob ? j.avgFuelJob + ' L/100' : (j.üzemanyag ? j.üzemanyag + ' L' : '-');
         var sebBg = isVerseny ? 'rgba(239,68,68,0.15)' : 'rgba(34,197,94,0.12)';
@@ -8178,7 +8190,7 @@ videokGrid.innerHTML = osszesVideo.map((v, i) => `
             default: fuvarTipusLabel = '📋 ' + j.piacTipus; fuvarTipusColor = 'rgba(255,255,255,0.5)';
           }
         }
-        var felvetel = j.felvételIdeje || j.datumFormazva || '-';
+        var felvetel = window.srtFelvetel ? window.srtFelvetel(j) : (j.felvételIdeje || j.datumFormazva || '-');
         var leadas = j.leadásIdeje || '-';
         var fogyasztas = j.avgFuelJob ? j.avgFuelJob + ' L/100' : (j.üzemanyag ? j.üzemanyag + ' L' : '-');
         var sebBg = isVerseny ? 'rgba(239,68,68,0.15)' : 'rgba(34,197,94,0.12)';
@@ -12515,7 +12527,7 @@ function openJobInfo(game, driverName, index, datum) {
     // ── ÚJ (launcher SHM v3): átlag- és legkisebb sebesség ──
     // Csak az új (DLL v3) fuvaroknál van kitöltve; a régieknél null → "-".
     html += srtCard('Átlagsebesség', (j.atlagSebesseg != null) ? srtEsc(j.atlagSebesseg + ' km/h') : '-');
-    html += srtCard('Felvétel ideje', srtEsc(j.felvételIdeje || j.datumFormazva || '-'));
+    html += srtCard('Felvétel ideje', srtEsc(window.srtFelvetel ? window.srtFelvetel(j) : (j.felvételIdeje || j.datumFormazva || '-')));
     html += srtCard('Leadás ideje', srtEsc(j.leadásIdeje || '-'));
     // ── ÚJ (launcher SHM v3): határidő-pontosság (késett-e) ──
     // Határidő kártya: normál fuvarnál kesett mező, buszos fuvarnál érkezési időkből
