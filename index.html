@@ -6292,15 +6292,21 @@ videokGrid.innerHTML = osszesVideo.map((v, i) => `
       const driverId = btn.dataset.driverId;
       const driverName = btn.dataset.driverName;
       if (!confirm(`Biztosan törlöd ${driverName} sofőrt és összes fuvarát?`)) return;
-      delete allData[driverId];
-      delete allJobs[jobKey(driverName)];
       try {
-        await saveSrtData();
+        // A bot memóriájában törlünk (mint a fuvartörlésnél), különben a bot visszaírná.
+        const res = await fetch(`${UPLOAD_API.replace('/upload', '/torol-statisztika')}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Upload-Secret': UPLOAD_SECRET },
+          body: JSON.stringify({ id: driverId, discordNev: driverId, truckyNev: driverName })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        delete allData[driverId];
+        delete allJobs[jobKey(driverName)];
         document.getElementById('jobs-view').style.display = 'none';
         currentDriver = null;
         renderDrivers();
       } catch(e) {
-        alert('❌ Hiba a törlés során!');
+        alert('❌ Hiba a törlés során! (' + e.message + ')');
       }
     }
 
