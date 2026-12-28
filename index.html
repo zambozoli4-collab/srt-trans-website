@@ -5115,7 +5115,17 @@ img{max-width:100%}
     // A divízió-adat mostantól a bot.py-ból (Claude vision-nal kiolvasott,
     // strukturált JSON: divizioNev, szerzodesSzam, sorok[] stb.) érkezik,
     // nem egy nyers képernyőkép-URL-ből — lásd _pickupDivizio a Firebase-ben.
-    function pdEsc(v) {
+    const _loadJsonBinEredeti = loadJsonBin;
+let _jsonBetoltes = null, _jsonIdo = 0;
+loadJsonBin = function (force = false) {
+  if (!force && allData !== null && allJobs !== null) return Promise.resolve(true);
+  if (_jsonBetoltes && Date.now() - _jsonIdo < 30000) return _jsonBetoltes;
+  _jsonIdo = Date.now();
+  _jsonBetoltes = _loadJsonBinEredeti(force).then(ok => { if (!ok) _jsonIdo = 0; return ok; });
+  return _jsonBetoltes;
+};
+	
+	function pdEsc(v) {
       return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     }
 
