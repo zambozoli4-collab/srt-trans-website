@@ -3911,6 +3911,7 @@ img{max-width:100%}
           .live-driver-dot.active { background: #4ade80; box-shadow: 0 0 0 3px rgba(74,222,128,0.3); animation: pulse-green 2s infinite; }
           .live-driver-dot.stale  { background: #f97316; }
           .live-driver-dot.offline { background: #6b7280; }
+          .live-driver-dot.program { background: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,0.3); }
           .live-driver-row.followed { background: rgba(249,115,22,0.14); border-radius: 6px; padding-left: 4px; }
           .live-driver-row.followed span:first-of-type { color: #f97316; font-weight: 700; }
           @keyframes pulse-green { 0%,100%{box-shadow:0 0 0 3px rgba(74,222,128,0.3)} 50%{box-shadow:0 0 0 6px rgba(74,222,128,0.08)} }
@@ -15456,6 +15457,8 @@ async function refreshLiveDrivers() {
     const most = Date.now();
     const AKTIV_LIMIT = 30 * 1000;   // 30 mp = aktív
     const STALE_LIMIT = 5 * 60 * 1000; // 5 perc = elavult
+    const PROGRAM_LIMIT = 150 * 1000;  // a launcher percenként jelez (bot /online-jel)
+    const programFutE = d => typeof d.programFut === 'number' && most - d.programFut < PROGRAM_LIMIT;
 
     // Névfeloldás: a resolveNev() mostantól GLOBÁLIS (lásd a fájlban feljebb),
     // hogy a showLiveDriverInfo() és getLiveFuelAvg() is elérje — korábban itt
@@ -15468,7 +15471,9 @@ async function refreshLiveDrivers() {
     const rawDrivers = Object.entries(allData)
       .map(([key, d]) => ({ key, ...d }))
       .filter(d => {
-        if (!d.position) return false;
+        if (d.key.startsWith('_')) return false;
+        // Fut az SRT programja, de nincs pozíció (nincs játékban) → csak a listában látszik.
+        if (!d.position) return typeof d.programFut === 'number' && most - d.programFut < PROGRAM_LIMIT;
         const gameMatch = liveMapJatek === 'ets2'
           ? (!d.game || d.game.toLowerCase().replace(/\0/g,'').trim() !== 'ats')
           : (d.game && d.game.toLowerCase().replace(/\0/g,'').trim() === 'ats') ||
@@ -15523,14 +15528,28 @@ async function refreshLiveDrivers() {
     drivers.forEach((d, idx) => {
       const color = getDriverColor(idx);
       const pos = d.position;
-      if (!pos || pos.x === undefined || pos.z === undefined) return;
+      if (!pos || pos.x === undefined || pos.z === undefined) {
+        // Csak az SRT programja fut (nincs játékban): sor a listában, marker nélkül.
+        if (programFutE(d)) {
+          const pnev = resolveNev(d);
+          legendHtml += `
+        <div class="live-driver-row" title="Fut az SRT programja, de még nincs játékban">
+          <div class="live-driver-dot program" style="background:#3b82f6;"></div>
+          <span class="live-driver-name" title="${pnev}">${pnev}</span>
+          <span style="color:#93c5fd;font-size:11px;">💻 program fut</span>
+        </div>`;
+        }
+        return;
+      }
 
       const frissitve = d.frissitve
         ? (typeof d.frissitve === 'number' ? d.frissitve : new Date(d.frissitve).getTime())
         : 0;
       const korkm = most - frissitve;
-      const dotClass = korkm < AKTIV_LIMIT ? 'active' : korkm < STALE_LIMIT ? 'stale' : 'offline';
-      const dotColor = dotClass === 'active' ? '#4ade80' : dotClass === 'stale' ? '#f97316' : '#6b7280';
+      let dotClass = korkm < AKTIV_LIMIT ? 'active' : korkm < STALE_LIMIT ? 'stale' : 'offline';
+      if (dotClass !== 'active' && programFutE(d)) dotClass = 'program';
+      const dotColor = dotClass === 'active' ? '#4ade80' : dotClass === 'program' ? '#3b82f6'
+                     : dotClass === 'stale' ? '#f97316' : '#6b7280';
 
       const latLng = toLatLng(pos.x, pos.y, pos.z, liveMapJatek);
       const nev = resolveNev(d);
