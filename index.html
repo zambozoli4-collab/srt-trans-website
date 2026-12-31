@@ -3143,12 +3143,37 @@ body { font-size: 15px; }
   function kulcs(s) {
     return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
   }
+  // A játék a görög / bolgár / szerb városokat néha helyi írással adja (pl. "Ρόδος").
+  // Ezeket latin betűsre írjuk át (Ρόδος → Rodos, Αθήνα → Athina → Athén, София → Sofiya → Szófia).
+  var GR2 = { 'ου':'ou','αυ':'av','ευ':'ev','ηυ':'iv','γγ':'ng','γκ':'gk','γξ':'nx','γχ':'nch','μπ':'mp','ντ':'nt','τσ':'ts','τζ':'tz','αι':'ai','ει':'ei','οι':'oi' };
+  var GR1 = { 'α':'a','β':'v','γ':'g','δ':'d','ε':'e','ζ':'z','η':'i','θ':'th','ι':'i','κ':'k','λ':'l','μ':'m','ν':'n','ξ':'x','ο':'o',
+              'π':'p','ρ':'r','σ':'s','ς':'s','τ':'t','υ':'y','φ':'f','χ':'ch','ψ':'ps','ω':'o' };
+  var CY = { 'а':'a','б':'b','в':'v','г':'g','д':'d','ђ':'đ','е':'e','ж':'zh','з':'z','и':'i','й':'y','ј':'j','к':'k','л':'l','љ':'lj','м':'m',
+             'н':'n','њ':'nj','о':'o','п':'p','р':'r','с':'s','т':'t','ћ':'ć','у':'u','ф':'f','х':'h','ц':'ts','ч':'ch','џ':'dž','ш':'sh',
+             'щ':'sht','ъ':'a','ь':'','ю':'yu','я':'ya','ы':'y','э':'e','ё':'yo','і':'i','ї':'yi','є':'ye' };
+  function latinra(s) {
+    if (!/[\u0370-\u03ff\u1f00-\u1fff\u0400-\u04ff]/.test(s)) return s;
+    var t = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    var out = '';
+    for (var i = 0; i < t.length; i++) {
+      var ch = t[i], lo = ch.toLowerCase(), nagy = ch !== lo, r = null;
+      var ket = (lo + (t[i + 1] || '').toLowerCase());
+      if (GR2[ket]) { r = GR2[ket]; i++; }
+      else if (GR1[lo] !== undefined) r = GR1[lo];
+      else if (CY[lo] !== undefined) r = CY[lo];
+      else r = ch;
+      if (nagy && r.length) r = r.charAt(0).toUpperCase() + r.slice(1);
+      out += r;
+    }
+    return out;
+  }
   // "Cég, Város" (körjárat) esetén csak a vessző utáni városrészt fordítjuk.
   window.srtVarosHu = function (nev) {
     if (nev == null) return nev;
     var s = String(nev);
     var i = s.lastIndexOf(', ');
     if (i >= 0) return s.slice(0, i + 2) + window.srtVarosHu(s.slice(i + 2));
+    s = latinra(s);
     var t = T[kulcs(s)];
     return t || s;
   };
