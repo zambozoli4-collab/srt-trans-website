@@ -15533,7 +15533,7 @@ async function refreshLiveDrivers() {
         if (programFutE(d)) {
           const pnev = resolveNev(d);
           legendHtml += `
-        <div class="live-driver-row" title="Fut az SRT programja, de még nincs játékban">
+        <div class="live-driver-row" title="Fut az SRT programja, de még nincs játékban" onclick="liveProgramInfo(this.dataset.nev)" data-nev="${String(pnev).replace(/"/g, '&quot;')}">
           <div class="live-driver-dot program" style="background:#3b82f6;"></div>
           <span class="live-driver-name" title="${pnev}">${pnev}</span>
           <span style="color:#93c5fd;font-size:11px;">💻 program fut</span>
@@ -15709,6 +15709,20 @@ function showLiveDriverInfo(d, nev, speed, fuel, cargo, dest, navDist, truckName
   document.getElementById('live-info-navdist').textContent = navDist;
   document.getElementById('live-info-truck').textContent = truckName || '—';
   document.getElementById('live-info-wear').textContent = maxWear;
+}
+
+// Olyan sofőr, akinek csak az SRT programja fut (nincs játékban, nincs pozíció).
+function liveProgramInfo(nev) {
+  liveSelectedDriver = String(nev || '').toLowerCase();
+  const panel = document.getElementById('live-map-driver-info');
+  if (!panel) return;
+  panel.style.display = 'block';
+  document.getElementById('live-info-nev').textContent = '💻 ' + nev + ' ● Program fut (nincs játékban)';
+  ['live-info-speed', 'live-info-fuel', 'live-info-fuelrange', 'live-info-fuelavg', 'live-info-cargo',
+   'live-info-dest', 'live-info-navdist', 'live-info-truck', 'live-info-wear'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = '—';
+  });
 }
 
 function focusLiveDriver(key) {
